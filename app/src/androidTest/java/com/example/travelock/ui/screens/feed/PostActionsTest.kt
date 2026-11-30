@@ -19,8 +19,11 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -63,6 +66,7 @@ class PostActionsTest {
         currentUserId: String = "author",
         fontScale: Float = 1f,
         friendsFeedEmpty: Boolean = false,
+        onLoad: suspend (FeedFilter) -> Unit = {},
     ) {
         compose.setContent {
             val density = LocalDensity.current
@@ -70,6 +74,7 @@ class PostActionsTest {
                 val feed = remember {
                     FeedViewModel(
                         loadPosts = { filter, _ ->
+                            onLoad(filter)
                             if (friendsFeedEmpty && filter == FeedFilter.FRIENDS) {
                                 emptyList()
                             } else {
@@ -162,6 +167,33 @@ class PostActionsTest {
         compose.onNodeWithText("Public Discovery Feed").assertIsDisplayed()
         compose.onNodeWithText(initialPost.imageDescription).assertExists()
         compose.onNodeWithText("Browse public posts").assertDoesNotExist()
+    }
+
+    @Test fun pullingDownRefreshesTheSelectedFeedWithoutHidingPosts() {
+        val refreshStarted = CompletableDeferred<Unit>()
+        val finishRefresh = CompletableDeferred<Unit>()
+        var pullStarted = false
+        show(ThemeMode.DARK, onLoad = { filter ->
+            if (pullStarted) {
+                assertEquals(FeedFilter.PUBLIC, filter)
+                refreshStarted.complete(Unit)
+                finishRefresh.await()
+            }
+        })
+        compose.onNodeWithText("Public Explore").performClick()
+        compose.onNodeWithText(initialPost.imageDescription).assertExists()
+        compose.runOnIdle { pullStarted = true }
+
+        compose.onRoot().performTouchInput { swipeDown() }
+
+        compose.waitUntil(5_000) { refreshStarted.isCompleted }
+        compose.onNodeWithText("Public Discovery Feed").assertExists()
+        compose.onNodeWithText(initialPost.imageDescription).assertExists()
+        compose.runOnIdle {
+            savedPost = initialPost.copy(imageDescription = "Updated after refresh")
+            finishRefresh.complete(Unit)
+        }
+        compose.onNodeWithText("Updated after refresh").assertExists()
     }
 
     @Test fun portraitPhotoKeepsTheTopAndBottomVisible() {

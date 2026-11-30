@@ -49,21 +49,36 @@ class FeedViewModel(
         loadFeed()
     }
 
-    fun loadFeed() {
+    fun loadFeed() = loadFeed(refreshing = false)
+
+    fun refreshFeed() {
+        if (feedJob?.isActive == true) return
+        loadFeed(refreshing = true)
+    }
+
+    private fun loadFeed(refreshing: Boolean) {
         feedJob?.cancel()
         val filter = _uiState.value.feedFilter
         val focused = ownPostToView
         feedJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, posts = emptyList(), errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = !refreshing,
+                    isRefreshing = refreshing,
+                    posts = if (refreshing) it.posts else emptyList(),
+                    errorMessage = null,
+                )
+            }
             try {
                 val posts = loadPosts(filter, focused)
-                _uiState.update { it.copy(isLoading = false, posts = posts) }
+                _uiState.update { it.copy(isLoading = false, isRefreshing = false, posts = posts) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         errorMessage = "Could not load the feed. Check your connection and retry."
                     )
                 }
