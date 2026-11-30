@@ -30,10 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.travelock.data.model.User
 import com.example.travelock.ui.screens.notifications.NotificationListItem
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * Single Notification Row backed by live Supabase state (T-12, T-13, T-14).
@@ -67,7 +63,7 @@ fun NotificationItemCard(
         )
     }
     val timeLabel = remember(notification.createdAt) {
-        formatNotificationTime(notification.createdAt)
+        formatRelativeTimestamp(notification.createdAt)
     }
 
     Card(
@@ -175,22 +171,5 @@ fun NotificationItemCard(
                 }
             }
         }
-    }
-}
-
-private fun formatNotificationTime(createdAt: Instant): String {
-    val now = Instant.now()
-    val duration = Duration.between(createdAt, now)
-    val minutes = duration.toMinutes()
-    val hours = duration.toHours()
-    val days = duration.toDays()
-    return when {
-        minutes < 1 -> "Just now"
-        minutes < 60 -> "${minutes}m ago"
-        hours < 24 -> "${hours}h ago"
-        days < 7 -> "${days}d ago"
-        else -> DateTimeFormatter.ofPattern("MMM d")
-            .withZone(ZoneId.systemDefault())
-            .format(createdAt)
     }
 }

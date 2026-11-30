@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.travelock.data.model.Comment
 import com.example.travelock.data.model.Destination
 import com.example.travelock.data.model.Post
 import com.example.travelock.data.model.PostInteractionSummary
@@ -42,6 +44,7 @@ import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -67,6 +70,7 @@ class PostActionsTest {
         fontScale: Float = 1f,
         friendsFeedEmpty: Boolean = false,
         onLoad: suspend (FeedFilter) -> Unit = {},
+        comments: List<FeedCommentItem> = emptyList(),
     ) {
         compose.setContent {
             val density = LocalDensity.current
@@ -78,7 +82,9 @@ class PostActionsTest {
                             if (friendsFeedEmpty && filter == FeedFilter.FRIENDS) {
                                 emptyList()
                             } else {
-                                listOfNotNull(savedPost?.let { FeedPostItem(it, profile, destination, interaction, emptyList()) })
+                                listOfNotNull(savedPost?.let {
+                                    FeedPostItem(it, profile, destination, interaction.copy(commentCount = comments.size.toLong()), comments)
+                                })
                             }
                         },
                         saveCaption = { id, caption ->
@@ -107,6 +113,9 @@ class PostActionsTest {
 
     private fun openMenu() = compose.onNodeWithContentDescription("Post options").performClick()
 
+    private fun caption(text: String = initialPost.imageDescription) =
+        compose.onNodeWithText("@${profile.username}: $text")
+
     @Test fun ownerCanRetryEditAndClearCaptionInPublicFeed() {
         editFails = true
         show(ThemeMode.LIGHT)
@@ -123,14 +132,14 @@ class PostActionsTest {
         compose.runOnIdle { editFails = false }
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Edit caption").assertDoesNotExist()
-        compose.onNodeWithText("A new caption").assertIsDisplayed()
+        caption("A new caption").assertIsDisplayed()
         compose.onNodeWithText("4 likes").assertIsDisplayed()
 
         openMenu()
         compose.onNodeWithText("Edit caption").performClick()
         compose.onNodeWithText("Caption").performTextReplacement("")
         compose.onNodeWithText("Save").performClick()
-        compose.onNodeWithText("A new caption").assertDoesNotExist()
+        caption("A new caption").assertDoesNotExist()
         compose.runOnIdle { assertEquals(3, editAttempts); assertEquals("", savedPost?.imageDescription) }
     }
 
@@ -157,16 +166,37 @@ class PostActionsTest {
 
     @Test fun anotherAccountCannotSeePostManagementOptions() {
         show(ThemeMode.LIGHT, currentUserId = "another-user")
-        compose.onNodeWithText(initialPost.imageDescription).assertIsDisplayed()
+        caption().assertIsDisplayed()
         compose.onNodeWithContentDescription("Post options").assertDoesNotExist()
+        compose.onNodeWithText("View all", substring = true).assertDoesNotExist()
     }
 
     @Test fun emptyFriendsFeedCanOpenPublicPosts() {
         show(ThemeMode.DARK, friendsFeedEmpty = true)
         compose.onNodeWithText("Browse public posts").performClick()
         compose.onNodeWithText("Public Discovery Feed").assertIsDisplayed()
-        compose.onNodeWithText(initialPost.imageDescription).assertExists()
+        caption().assertExists()
         compose.onNodeWithText("Browse public posts").assertDoesNotExist()
+    }
+
+    @Test fun latestCommentAppearsBelowCaptionAndSheetShowsBothComments() {
+        val now = Instant.now()
+        val oldest = Comment("old", initialPost.postId, profile.userId, "Earlier comment", now.minusSeconds(12_000))
+        val newest = oldest.copy(commentId = "new", content = "Latest comment", createdAt = now.minusSeconds(7_500))
+        show(ThemeMode.DARK, comments = listOf(FeedCommentItem(oldest, profile), FeedCommentItem(newest, profile)))
+        val preview = compose.onNodeWithText("@${profile.username}: Latest comment").assertExists()
+        assertTrue(caption().fetchSemanticsNode().boundsInRoot.top < preview.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithText("Earlier comment", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("2h ago").assertExists()
+        val viewAll = compose.onNodeWithText("View all 2 comments")
+        assertTrue(preview.fetchSemanticsNode().boundsInRoot.top < viewAll.fetchSemanticsNode().boundsInRoot.top)
+        viewAll.performClick()
+        compose.onNodeWithText("Earlier comment").assertIsDisplayed()
+        compose.onNodeWithText("Latest comment").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Submit comment").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Close comments").performClick()
+        compose.onNodeWithText("Earlier comment").assertDoesNotExist()
+        caption().assertExists()
     }
 
     @Test fun pullingDownRefreshesTheSelectedFeedWithoutHidingPosts() {
@@ -181,19 +211,19 @@ class PostActionsTest {
             }
         })
         compose.onNodeWithText("Public Explore").performClick()
-        compose.onNodeWithText(initialPost.imageDescription).assertExists()
+        caption().assertExists()
         compose.runOnIdle { pullStarted = true }
 
         compose.onRoot().performTouchInput { swipeDown() }
 
         compose.waitUntil(5_000) { refreshStarted.isCompleted }
         compose.onNodeWithText("Public Discovery Feed").assertExists()
-        compose.onNodeWithText(initialPost.imageDescription).assertExists()
+        caption().assertExists()
         compose.runOnIdle {
             savedPost = initialPost.copy(imageDescription = "Updated after refresh")
             finishRefresh.complete(Unit)
         }
-        compose.onNodeWithText("Updated after refresh").assertExists()
+        caption("Updated after refresh").assertExists()
     }
 
     @Test fun portraitPhotoKeepsTheTopAndBottomVisible() {
@@ -214,7 +244,7 @@ class PostActionsTest {
 
         compose.setContent {
             TravelockTheme(themeMode = ThemeMode.LIGHT) {
-                Box(Modifier.size(200.dp, 260.dp)) {
+                Box(Modifier.size(240.dp, 340.dp)) {
                     PostPhoto(encoded, "Portrait post photo")
                 }
             }
@@ -224,6 +254,7 @@ class PostActionsTest {
             val bounds = photo.fetchSemanticsNode().boundsInRoot
             bounds.height > bounds.width
         }
+        photo.assertHeightIsEqualTo(248.dp)
         val image = photo.captureToImage().toPixelMap()
         assertEquals(Color.Red, image[image.width / 2, 4])
         assertEquals(Color.Blue, image[image.width / 2, image.height - 5])

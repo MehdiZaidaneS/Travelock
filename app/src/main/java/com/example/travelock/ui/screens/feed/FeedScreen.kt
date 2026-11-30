@@ -96,18 +96,11 @@ fun FeedScreen(
 
             // User Search Bar & Section
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Connect with Travelers",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TravelockSearchBar(
-                        query = uiState.searchQuery,
-                        onQueryChange = { feedViewModel.onSearchQueryChange(it) },
-                        placeholderText = "Search users by name or @username..."
-                    )
-                }
+                TravelockSearchBar(
+                    query = uiState.searchQuery,
+                    onQueryChange = { feedViewModel.onSearchQueryChange(it) },
+                    placeholderText = "Search travelers"
+                )
             }
 
             // Search Results List

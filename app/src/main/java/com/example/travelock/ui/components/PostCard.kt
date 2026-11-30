@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -19,14 +18,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.travelock.data.repository.FeedDetailsRepository
 import com.example.travelock.ui.screens.feed.FeedPostItem
 
 private val feedDetailsRepo = FeedDetailsRepository()
+private val maxFeedPhotoHeight = 248.dp
 
 @Composable
 fun PostCard(
@@ -41,13 +44,13 @@ fun PostCard(
 ) {
     val post = feedPostItem.post
     val author = feedPostItem.author
+    val authorLabel = author?.username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Traveler"
     val destination = feedPostItem.destination
     val interaction = feedPostItem.interaction
     val comments = feedPostItem.comments
     val achievementBadge = feedPostItem.achievementBadge
 
-    var showComments by remember { mutableStateOf(comments.isNotEmpty()) }
-    var commentText by remember { mutableStateOf("") }
+    var showComments by remember(post.postId) { mutableStateOf(false) }
 
     val postImageBytes by produceState<ByteArray?>(initialValue = null, key1 = post.image) {
         value = feedDetailsRepo.downloadPostImage(post.image)
@@ -69,30 +72,28 @@ fun PostCard(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { onAuthorClick(post.userId) }
-                        .padding(14.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     UserAvatarCircle(
                         name = author?.name ?: "Traveler",
                         username = author?.username ?: "",
-                        size = 42.dp
+                        size = 36.dp
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = author?.name ?: "Helsinki Explorer",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = authorLabel,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "@${author?.username ?: "explorer"}",
+                            text = formatRelativeTimestamp(post.createdAt),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
@@ -129,20 +130,19 @@ fun PostCard(
                 }
             }
 
-            // Recent Achievement Banner for Shared Friend Photos
             if (achievementBadge != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp)
-                        .padding(bottom = 10.dp)
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 6.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.EmojiEvents,
@@ -174,24 +174,14 @@ fun PostCard(
                 )
             }
 
-            // Description & Actions
-            Column(modifier = Modifier.padding(14.dp)) {
-                if (post.imageDescription.isNotBlank()) {
-                    Text(
-                        text = post.imageDescription,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-
+            Column(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable(onClick = onLikeToggle)
+                        modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onLikeToggle)
                     ) {
                         Icon(
                             imageVector = if (interaction.isLikedByMe) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -208,7 +198,7 @@ fun PostCard(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { showComments = !showComments }
+                        modifier = Modifier.heightIn(min = 48.dp).clickable { showComments = true }
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Comment,
@@ -224,85 +214,80 @@ fun PostCard(
                     }
                 }
 
-                if (showComments) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider()
-                    Spacer(modifier = Modifier.height(10.dp))
+                if (post.imageDescription.isNotBlank()) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("$authorLabel: ") }
+                            append(post.imageDescription)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
 
-                    comments.forEach { commentItem ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "@${commentItem.author?.username ?: "user"}: ",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = commentItem.comment.content,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
+                val preview = comments.maxByOrNull { it.comment.createdAt }
+                if (preview != null) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     ) {
-                        OutlinedTextField(
-                            value = commentText,
-                            onValueChange = { commentText = it },
-                            placeholder = { Text("Add a comment...") },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = "@${preview.author?.username ?: "user"}: ${preview.comment.content}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        IconButton(
-                            onClick = {
-                                if (commentText.isNotBlank()) {
-                                    onAddComment(commentText)
-                                    commentText = ""
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "Submit comment",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        Text(
+                            text = formatRelativeTimestamp(preview.comment.createdAt),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (interaction.commentCount > 1) {
+                    TextButton(
+                        onClick = { showComments = true },
+                        contentPadding = PaddingValues(end = 12.dp),
+                    ) {
+                        Text("View all ${interaction.commentCount} comments")
                     }
                 }
             }
         }
+    }
+
+    if (showComments) {
+        PostCommentsSheet(
+            comments = comments,
+            onAddComment = onAddComment,
+            onDismiss = { showComments = false },
+        )
     }
 }
 
 @Composable
 internal fun PostPhoto(imageBytes: ByteArray, contentDescription: String) {
     var aspectRatio by remember(imageBytes) { mutableFloatStateOf(4f / 3f) }
-    AsyncImage(
-        model = imageBytes,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Fit,
-        onSuccess = { state ->
-            val image = state.result.drawable
-            if (image.intrinsicWidth > 0 && image.intrinsicHeight > 0) {
-                // Fit very tall or wide photos inside a readable feed card.
-                aspectRatio = (image.intrinsicWidth.toFloat() / image.intrinsicHeight).coerceIn(4f / 5f, 2f)
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(aspectRatio)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        AsyncImage(
+            model = imageBytes,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                val image = state.result.drawable
+                if (image.intrinsicWidth > 0 && image.intrinsicHeight > 0) {
+                    aspectRatio = (image.intrinsicWidth.toFloat() / image.intrinsicHeight).coerceIn(4f / 5f, 2f)
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(minOf(maxWidth / aspectRatio, maxFeedPhotoHeight))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+    }
 }
 
 @Composable
