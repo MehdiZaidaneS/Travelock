@@ -42,9 +42,7 @@ class PostRepository {
         val user = checkNotNull(supabase.auth.currentUserOrNull()) {
             "Sign in before loading friends' posts."
         }
-        val friendIds = FriendshipRepository().getMyFriendships().map {
-            if (it.requesterId == user.id) it.recipientId else it.requesterId
-        }.toSet()
+        val friendIds = FriendshipRepository().getMyFriends().map { it.userId }.toSet()
         if (friendIds.isEmpty()) return emptyList()
         return supabase.from("posts").select {
             filter {
@@ -54,7 +52,7 @@ class PostRepository {
             order("created_at", Order.DESCENDING)
             order("post_id", Order.DESCENDING)
             limit(limit.toLong())
-        }.decodeList<Post>()
+        }.decodeList<Post>().filter { it.userId != user.id && it.userId in friendIds }
     }
 
     // Public here means visible to any signed-in user, including the author.
@@ -118,5 +116,27 @@ class PostRepository {
             order("post_id", Order.DESCENDING)
             if (maxResults != null) limit(maxResults.toLong())
         }.decodeList<Post>()
+    }
+
+    // A blank caption clears it. A missing or unowned post returns null.
+    suspend fun updateMyPostCaption(postId: String, caption: String): Post? {
+        require(UUID.fromString(postId).toString() == postId) { "Invalid post ID." }
+        supabase.auth.awaitInitialization()
+        val user = checkNotNull(supabase.auth.currentUserOrNull()) { "Sign in before editing a post." }
+        return supabase.from("posts").update(buildJsonObject { put("image_description", caption.trim()) }) {
+            filter { eq("user_id", user.id); eq("post_id", postId) }
+            select()
+        }.decodeSingleOrNull<Post>()
+    }
+
+    // A missing or unowned post returns false, including after a successful deletion.
+    suspend fun deleteMyPost(postId: String): Boolean {
+        require(UUID.fromString(postId).toString() == postId) { "Invalid post ID." }
+        supabase.auth.awaitInitialization()
+        val user = checkNotNull(supabase.auth.currentUserOrNull()) { "Sign in before deleting a post." }
+        return supabase.from("posts").delete {
+            filter { eq("user_id", user.id); eq("post_id", postId) }
+            select()
+        }.decodeSingleOrNull<Post>() != null
     }
 }

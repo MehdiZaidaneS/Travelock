@@ -8,10 +8,14 @@ import com.example.travelock.data.model.ProfileSummary
 import com.example.travelock.data.repository.FeedDetailsRepository
 import com.example.travelock.data.repository.FriendshipRepository
 import com.example.travelock.data.repository.PostInteractionRepository
+import com.example.travelock.data.repository.PostRepository
 import com.example.travelock.data.repository.ProfileRepository
 import com.example.travelock.ui.screens.feed.FeedCommentItem
 import com.example.travelock.ui.screens.feed.FeedFilter
+import com.example.travelock.ui.screens.feed.FeedPostItem
 import com.example.travelock.ui.screens.feed.FeedUiState
+import com.example.travelock.ui.screens.feed.PostAction
+import com.example.travelock.ui.screens.feed.PostActionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +28,13 @@ import kotlinx.coroutines.launch
  * Implement FeedViewModel for live feed loading, public/friends filter toggle,
  * live user search, and optimistic UI actions (likes, comments, and friend requests).
  */
-class FeedViewModel : ViewModel() {
-    private val feedDetailsRepo = FeedDetailsRepository()
+class FeedViewModel(
+    private val feedDetailsRepo: FeedDetailsRepository = FeedDetailsRepository(),
+    postRepo: PostRepository = PostRepository(),
+    private val loadPosts: suspend (FeedFilter, String?) -> List<FeedPostItem> = feedDetailsRepo::loadFeed,
+    private val saveCaption: suspend (String, String) -> Post? = postRepo::updateMyPostCaption,
+    private val deletePost: suspend (String) -> Boolean = postRepo::deleteMyPost,
+) : ViewModel() {
     private val interactionRepo = PostInteractionRepository()
     private val friendshipRepo = FriendshipRepository()
     private val profileRepo = ProfileRepository()
@@ -45,9 +54,9 @@ class FeedViewModel : ViewModel() {
         val filter = _uiState.value.feedFilter
         val focused = ownPostToView
         feedJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, posts = emptyList(), errorMessage = null) }
             try {
-                val posts = feedDetailsRepo.loadFeed(filter, focused)
+                val posts = loadPosts(filter, focused)
                 _uiState.update { it.copy(isLoading = false, posts = posts) }
             } catch (e: CancellationException) {
                 throw e
@@ -77,6 +86,78 @@ class FeedViewModel : ViewModel() {
             )
         }
         loadFeed()
+    }
+
+    fun openPostAction(postId: String, currentUserId: String, action: PostAction) {
+        if (_uiState.value.postAction != null) return
+        val post = _uiState.value.posts.firstOrNull {
+            it.post.postId == postId && it.post.userId == currentUserId
+        }?.post ?: return
+        _uiState.update { it.copy(postAction = PostActionState(postId, action, post.imageDescription)) }
+    }
+
+    fun changePostCaption(caption: String) {
+        val action = _uiState.value.postAction ?: return
+        if (action.isSubmitting || action.action != PostAction.EDIT_CAPTION) return
+        _uiState.update { it.copy(postAction = action.copy(caption = caption, error = null)) }
+    }
+
+    fun dismissPostAction() {
+        if (_uiState.value.postAction?.isSubmitting == true) return
+        _uiState.update { it.copy(postAction = null) }
+    }
+
+    fun submitPostAction() {
+        val action = _uiState.value.postAction ?: return
+        if (!action.canSubmit) return
+        _uiState.update { it.copy(postAction = action.copy(isSubmitting = true, error = null)) }
+
+        viewModelScope.launch {
+            try {
+                when (action.action) {
+                    PostAction.EDIT_CAPTION -> {
+                        val saved = saveCaption(action.postId, action.caption)
+                        finishPostAction(
+                            action.postId, saved,
+                            if (saved == null) "This post is no longer available." else "Caption saved.",
+                        )
+                    }
+                    PostAction.DELETE -> {
+                        val deleted = deletePost(action.postId)
+                        finishPostAction(
+                            action.postId, null,
+                            if (deleted) "Post deleted." else "This post is no longer available.",
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                val message = when (action.action) {
+                    PostAction.EDIT_CAPTION -> "Could not save the caption. Try again."
+                    PostAction.DELETE -> "Could not delete the post. Try again."
+                }
+                _uiState.update { it.copy(postAction = action.copy(error = message)) }
+            }
+        }
+    }
+
+    fun clearPostActionMessage() {
+        _uiState.update { it.copy(postActionMessage = null) }
+    }
+
+    private fun finishPostAction(postId: String, saved: Post?, message: String) {
+        if (saved == null && ownPostToView == postId) ownPostToView = null
+        _uiState.update { state ->
+            val posts = if (saved == null) {
+                state.posts.filterNot { it.post.postId == postId }
+            } else {
+                state.posts.map { if (it.post.postId == postId) it.copy(post = saved) else it }
+            }
+            state.copy(posts = posts, postAction = null, postActionMessage = message)
+        }
+        // A load started before the mutation may still contain the old row.
+        if (feedJob?.isActive == true) loadFeed()
     }
 
     fun onSearchQueryChange(query: String) {

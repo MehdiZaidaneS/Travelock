@@ -1,0 +1,155 @@
+package com.example.travelock.ui.screens.feed
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.Density
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.travelock.data.model.Destination
+import com.example.travelock.data.model.Post
+import com.example.travelock.data.model.PostInteractionSummary
+import com.example.travelock.data.model.PostVisibility
+import com.example.travelock.data.model.ProfileSummary
+import com.example.travelock.ui.theme.ThemeMode
+import com.example.travelock.ui.theme.TravelockTheme
+import com.example.travelock.ui.viewmodel.FeedViewModel
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class PostActionsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val initialPost = Post(
+        "post", "author", "helsinki_oodi", "An afternoon at the library", "destination", Instant.EPOCH,
+        visibility = PostVisibility.PUBLIC,
+    )
+    private val destination = Destination("destination", "city", "Oodi Library", "A visit", 0f, 60.0, 24.0, "", "QR")
+    private val profile = ProfileSummary("author", "traveler", "Travelock Traveler", "")
+    private val interaction = PostInteractionSummary(4, 0, false)
+    private var savedPost: Post? = initialPost
+    private var editFails = false
+    private var editAttempts = 0
+    private var deleteAttempts = 0
+    private val completeDelete = CompletableDeferred<Unit>()
+
+    private fun show(theme: ThemeMode, currentUserId: String = "author", fontScale: Float = 1f) {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                val feed = remember {
+                    FeedViewModel(
+                        loadPosts = { _, _ ->
+                            listOfNotNull(savedPost?.let { FeedPostItem(it, profile, destination, interaction, emptyList()) })
+                        },
+                        saveCaption = { id, caption ->
+                            assertEquals(initialPost.postId, id)
+                            editAttempts++
+                            if (editFails) throw IOException("Synthetic test failure")
+                            savedPost?.copy(imageDescription = caption.trim()).also { savedPost = it }
+                        },
+                        deletePost = { id ->
+                            assertEquals(initialPost.postId, id)
+                            deleteAttempts++
+                            completeDelete.await()
+                            savedPost = null
+                            true
+                        },
+                    )
+                }
+                TravelockTheme(themeMode = theme) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        FeedScreen(currentUserId, onOpenUserProfile = {}, feedViewModel = feed)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openMenu() = compose.onNodeWithContentDescription("Post options").performClick()
+
+    @Test fun ownerCanRetryEditAndClearCaptionInPublicFeed() {
+        editFails = true
+        show(ThemeMode.LIGHT)
+        compose.onNodeWithText("Public Explore").performClick()
+        openMenu()
+        screenshot("post-menu-light")
+        compose.onNodeWithText("Edit caption").performClick()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("Caption").performTextReplacement("A new caption")
+        screenshot("edit-caption-light")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Could not save the caption. Try again.").assertIsDisplayed()
+        compose.onNodeWithText("A new caption").assertExists()
+        compose.runOnIdle { editFails = false }
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Edit caption").assertDoesNotExist()
+        compose.onNodeWithText("A new caption").assertIsDisplayed()
+        compose.onNodeWithText("4 likes").assertIsDisplayed()
+
+        openMenu()
+        compose.onNodeWithText("Edit caption").performClick()
+        compose.onNodeWithText("Caption").performTextReplacement("")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("A new caption").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(3, editAttempts); assertEquals("", savedPost?.imageDescription) }
+    }
+
+    @Test fun deleteRequiresConfirmationAndRemovesTheCardAfterSuccess() {
+        show(ThemeMode.DARK, fontScale = 1.5f)
+        openMenu()
+        compose.onNodeWithText("Delete post").performClick()
+        compose.onNodeWithText("Delete this post?").assertIsDisplayed()
+        screenshot("delete-post-dark-large-text")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertEquals(0, deleteAttempts) }
+        compose.onNodeWithContentDescription("Post options").assertExists()
+
+        openMenu()
+        compose.onNodeWithText("Delete post").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Deleting…").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").assertIsNotEnabled()
+        completeDelete.complete(Unit)
+        compose.onNodeWithContentDescription("Post options").assertDoesNotExist()
+        compose.onNodeWithText("Delete this post?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, deleteAttempts) }
+    }
+
+    @Test fun anotherAccountCannotSeePostManagementOptions() {
+        show(ThemeMode.LIGHT, currentUserId = "another-user")
+        compose.onNodeWithText(initialPost.imageDescription).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Post options").assertDoesNotExist()
+    }
+
+    private fun screenshot(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("capturePostUi") != "true") return
+        compose.waitForIdle()
+        SystemClock.sleep(400)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val image = instrumentation.uiAutomation.takeScreenshot()
+        try {
+            val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "post-ui-review").apply { mkdirs() }
+            File(directory, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } finally {
+            image.recycle()
+        }
+    }
+}

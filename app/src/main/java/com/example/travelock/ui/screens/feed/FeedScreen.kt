@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.travelock.data.model.Post
 import com.example.travelock.ui.components.PostCard
@@ -30,21 +31,24 @@ import com.example.travelock.ui.viewmodel.FeedViewModel
 fun FeedScreen(
     currentUserId: String,
     onOpenUserProfile: (String) -> Unit,
-    feedViewModel: FeedViewModel = viewModel(),
+    feedViewModel: FeedViewModel = viewModel(viewModelStoreOwner = rememberViewModelStoreOwner()),
     sharedPost: Post? = null,
+    onSharedPostOpened: () -> Unit = {},
+    onPostActionMessage: suspend (String) -> Unit = {},
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
-    var lastLoadedUserId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(currentUserId, sharedPost?.postId) {
+    LaunchedEffect(feedViewModel, sharedPost?.postId) {
         if (sharedPost != null) {
             feedViewModel.showOwnPost(sharedPost)
-            lastLoadedUserId = currentUserId
-        } else if (lastLoadedUserId != null && lastLoadedUserId != currentUserId) {
-            feedViewModel.loadFeed()
-            lastLoadedUserId = currentUserId
-        } else {
-            lastLoadedUserId = currentUserId
+            onSharedPostOpened()
+        }
+    }
+
+    LaunchedEffect(uiState.postActionMessage) {
+        uiState.postActionMessage?.let { message ->
+            onPostActionMessage(message)
+            feedViewModel.clearPostActionMessage()
         }
     }
 
@@ -245,9 +249,24 @@ fun FeedScreen(
                     currentUserId = currentUserId,
                     onLikeToggle = { feedViewModel.toggleLike(feedPostItem.post.postId) },
                     onAddComment = { content -> feedViewModel.addComment(feedPostItem.post.postId, content) },
-                    onAuthorClick = { userId -> onOpenUserProfile(userId) }
+                    onAuthorClick = onOpenUserProfile,
+                    onEditCaption = {
+                        feedViewModel.openPostAction(feedPostItem.post.postId, currentUserId, PostAction.EDIT_CAPTION)
+                    },
+                    onDeletePost = {
+                        feedViewModel.openPostAction(feedPostItem.post.postId, currentUserId, PostAction.DELETE)
+                    },
                 )
             }
         }
+    }
+
+    uiState.postAction?.let { action ->
+        PostActionDialog(
+            state = action,
+            onCaptionChange = feedViewModel::changePostCaption,
+            onDismiss = feedViewModel::dismissPostAction,
+            onConfirm = feedViewModel::submitPostAction,
+        )
     }
 }

@@ -189,7 +189,7 @@ fun TravelockNavGraph(
             TravelockTopAppBar(
                 title = when (currentMainRoute) {
                     BottomNavTab.HOME.route -> "Travelock"
-                    BottomNavTab.FEED.route -> "Friends Feed"
+                    BottomNavTab.FEED.route -> "Feed"
                     BottomNavTab.MAP.route -> "Map"
                     BottomNavTab.PROFILE.route -> "My Profile"
                     "notifications" -> "Notifications"
@@ -234,18 +234,22 @@ fun TravelockNavGraph(
                         visitActions = visitActions,
                     )
 
-                    BottomNavTab.FEED.route -> FeedScreen(
-                        sharedPost = feedPostToView,
-                        currentUserId = loggedInUser?.userId ?: MockUsers.currentUser.userId,
-                        onOpenUserProfile = { userId ->
-                            if (userId == (loggedInUser?.userId ?: MockUsers.currentUser.userId)) {
-                                currentMainRoute = BottomNavTab.PROFILE.route
-                            } else {
-                                selectedFriendId = userId
-                                currentMainRoute = "friend_profile"
+                    BottomNavTab.FEED.route -> key(loggedInUser.userId) {
+                        FeedScreen(
+                            sharedPost = feedPostToView,
+                            onSharedPostOpened = { feedPostToView = null },
+                            onPostActionMessage = { snackbarHost.showSnackbar(it) },
+                            currentUserId = loggedInUser.userId,
+                            onOpenUserProfile = { userId ->
+                                if (userId == loggedInUser.userId) {
+                                    currentMainRoute = BottomNavTab.PROFILE.route
+                                } else {
+                                    selectedFriendId = userId
+                                    currentMainRoute = "friend_profile"
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
 
                     BottomNavTab.MAP.route -> mapStateHolder.SaveableStateProvider(BottomNavTab.MAP.route) {
                         MapScreen(userId = loggedInUser.userId, visitActions = visitActions)

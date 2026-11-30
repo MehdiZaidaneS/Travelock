@@ -8,6 +8,7 @@ import com.example.travelock.data.SupabaseProvider
 import com.example.travelock.data.model.AuthUser
 import com.example.travelock.data.model.Post
 import com.example.travelock.data.model.PostVisibility
+import com.example.travelock.ui.screens.feed.FeedFilter
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
@@ -110,6 +111,9 @@ class PublicPostVisibilityIntegrationTest {
             assertTrue(publicFeed.all { it.visibility == PostVisibility.PUBLIC })
             assertTrue(posts.getFriendsFeed(100).none { it.userId == author.userId })
             assertTrue(posts.getMyPosts().none { it.userId == author.userId })
+            assertTrue(FeedDetailsRepository().loadFeed(FeedFilter.FRIENDS).none {
+                it.post.userId == author.userId
+            })
 
             assertArrayEquals(publicBytes, postBucket.downloadAuthenticated(publicPath))
             deniedPhoto { postBucket.downloadAuthenticated(privatePath) }

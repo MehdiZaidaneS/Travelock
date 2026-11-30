@@ -13,6 +13,20 @@ import com.example.travelock.data.model.ProfileSummary
 
 enum class FeedFilter { FRIENDS, PUBLIC }
 
+enum class PostAction { EDIT_CAPTION, DELETE }
+
+data class PostActionState(
+    val postId: String,
+    val action: PostAction,
+    val originalCaption: String,
+    val caption: String = originalCaption,
+    val isSubmitting: Boolean = false,
+    val error: String? = null,
+) {
+    val canSubmit: Boolean
+        get() = !isSubmitting && (action == PostAction.DELETE || caption.trim() != originalCaption.trim())
+}
+
 enum class RelationshipStatus { FRIENDS, OUTGOING_PENDING, INCOMING_PENDING, NONE }
 
 data class UserSearchResultItem(
@@ -43,5 +57,7 @@ data class FeedUiState(
     val searchQuery: String = "",
     val isSearchingUsers: Boolean = false,
     val searchResults: List<UserSearchResultItem> = emptyList(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val postAction: PostActionState? = null,
+    val postActionMessage: String? = null,
 )
