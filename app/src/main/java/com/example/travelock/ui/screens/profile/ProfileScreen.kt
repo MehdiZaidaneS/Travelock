@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
@@ -25,9 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,12 +33,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.travelock.data.model.User
 import com.example.travelock.data.model.Destination
 import com.example.travelock.ui.components.AchievementBadgeCard
 import com.example.travelock.ui.components.ProfilePhotoAvatar
 import com.example.travelock.ui.components.ThemeSwitcher
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.ui.theme.ThemeMode
 import java.time.Instant
 import java.time.ZoneId
@@ -91,55 +91,38 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconButton(
-                            onClick = onRefresh,
-                            enabled = !uiState.isLoading && !uiState.isRefreshing
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh profile"
+                        ProfilePhotoAvatar(user = user, size = 56.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.name.ifBlank { "Travelock Traveler" },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (uiState.username.isNotBlank()) {
+                                Text(
+                                    text = "@${uiState.username}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = joinedText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
 
-                    ProfilePhotoAvatar(user = user, size = 80.dp)
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = uiState.name.ifBlank { "Travelock Traveler" },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val subtitle = buildString {
-                        if (uiState.username.isNotBlank()) append("@${uiState.username}")
-                        if (uiState.email.isNotBlank()) {
-                            if (isNotEmpty()) append(" • ")
-                            append(uiState.email)
-                        }
-                    }
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Text(
-                        text = joinedText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Stats Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -149,40 +132,18 @@ fun ProfileScreen(
                         ProfileStatColumn(count = uiState.friends.size, label = "Friends")
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Button(
+                        onClick = onEditProfileClick,
+                        enabled = allowProfileEditing && !uiState.isLoading,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = primaryActionColors(),
                     ) {
-                        OutlinedButton(
-                            onClick = onEditProfileClick,
-                            enabled = allowProfileEditing && !uiState.isLoading,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text("Edit Profile")
-                        }
-
-                        Button(
-                            onClick = onLogoutClick,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text("Log Out")
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                        Text("Edit Profile")
                     }
                 }
             }
@@ -236,57 +197,6 @@ fun ProfileScreen(
                         }
                     }
                 }
-            }
-        }
-
-        // Theme Mode Switcher Section
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Appearance & Theme",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ThemeSwitcher(
-                        currentMode = currentThemeMode,
-                        onModeSelected = onThemeModeChange
-                    )
-                }
-            }
-        }
-
-        // Achievements Section (PBI-27)
-        item {
-            Text(
-                text = "Achievements (${uiState.achievements.size}/${uiState.allLocations.size})",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        if (uiState.allLocations.isEmpty() && !uiState.isLoading) {
-            item {
-                Text(
-                    text = "No locations available yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            items(uiState.allLocations, key = { "ach-${it.locationId}" }) { location ->
-                val unlocked = uiState.achievements.any { it.location.locationId == location.locationId }
-                AchievementBadgeCard(
-                    location = location,
-                    isUnlocked = unlocked
-                )
             }
         }
 
@@ -353,6 +263,33 @@ fun ProfileScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Achievements Section (PBI-27)
+        item {
+            Text(
+                text = "Achievements (${uiState.achievements.size}/${uiState.allLocations.size})",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (uiState.allLocations.isEmpty() && !uiState.isLoading) {
+            item {
+                Text(
+                    text = "No locations available yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            items(uiState.allLocations, key = { "ach-${it.locationId}" }) { location ->
+                val unlocked = uiState.achievements.any { it.location.locationId == location.locationId }
+                AchievementBadgeCard(
+                    location = location,
+                    isUnlocked = unlocked
+                )
             }
         }
 
@@ -426,6 +363,59 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
+                    }
+                }
+            }
+        }
+
+        // Theme Mode Switcher Section
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Appearance & Theme",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ThemeSwitcher(
+                        currentMode = currentThemeMode,
+                        onModeSelected = onThemeModeChange
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Account", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (uiState.email.isNotBlank()) {
+                        Text(
+                            text = uiState.email,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    TextButton(
+                        onClick = onLogoutClick,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        contentPadding = PaddingValues(end = 12.dp),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Log Out")
                     }
                 }
             }
