@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.travelock.data.location.DeviceLocationProvider
 import com.example.travelock.data.location.DeviceLocationResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,10 +24,19 @@ class LocationViewModel(
     val currentLocation: StateFlow<DeviceLocationResult?> =
         _currentLocation.asStateFlow()
 
-    fun refreshLocation() {
-        viewModelScope.launch {
-            _currentLocation.value =
-                locationProvider.getCurrentLocation()
+    private val _isLocating = MutableStateFlow(false)
+    val isLocating: StateFlow<Boolean> = _isLocating.asStateFlow()
+    private var locationJob: Job? = null
+
+    fun refreshLocation(forceRefresh: Boolean = false) {
+        if (locationJob?.isActive == true) return
+        locationJob = viewModelScope.launch {
+            _isLocating.value = true
+            try {
+                _currentLocation.value = locationProvider.getBrowsingLocation(forceRefresh)
+            } finally {
+                _isLocating.value = false
+            }
         }
     }
 }

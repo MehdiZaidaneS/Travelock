@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +60,8 @@ import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.travelock.data.location.DeviceLocationProvider
 import com.example.travelock.data.location.DeviceLocationResult
+import com.example.travelock.ui.viewmodel.LocationViewModel
 import com.example.travelock.data.model.DestinationMapItem
 import com.example.travelock.data.model.DestinationMapStatus
 import com.example.travelock.data.model.RoutePoint
@@ -88,7 +89,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 
 
 @Composable
-fun MapScreen(userId: String, visitActions: VisitFlowActions) {
+fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel: LocationViewModel) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val locationRepository = remember { LocationRepository() }
@@ -106,14 +107,12 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions) {
         mutableStateOf(false)
     }
     val mapRepository = remember { DestinationMapRepository() }
-    val locationProvider = remember(context) { DeviceLocationProvider(context) }
+    val location by locationViewModel.currentLocation.collectAsState()
+    val locating by locationViewModel.isLocating.collectAsState()
     var destinations by remember(userId) { mutableStateOf<List<DestinationMapItem>?>(null) }
     var loadingDestinations by remember(userId) { mutableStateOf(true) }
     var destinationError by remember(userId) { mutableStateOf(false) }
     var refreshDestinations by remember { mutableIntStateOf(0) }
-    var refreshLocation by remember { mutableIntStateOf(0) }
-    var location by remember { mutableStateOf<DeviceLocationResult?>(null) }
-    var locating by remember { mutableStateOf(false) }
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     var centerOnFix by remember { mutableStateOf(false) }
     var centerRequest by remember { mutableIntStateOf(0) }
@@ -134,14 +133,14 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions) {
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permissionDenied = !hasLocationPermission()
-        if (permissionDenied) centerOnFix = false
-        refreshLocation++
+        centerOnFix = !permissionDenied
+        locationViewModel.refreshLocation()
     }
 
-    DisposableEffect(lifecycle) {
+    DisposableEffect(lifecycle, locationViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                refreshLocation++
+                locationViewModel.refreshLocation()
                 refreshDestinations++
             }
         }
@@ -180,18 +179,13 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions) {
         }
     }
 
-    LaunchedEffect(refreshLocation) {
-        locating = hasLocationPermission()
-        if (!locating) location = DeviceLocationResult.PermissionRequired
-        try {
-            location = locationProvider.getCurrentLocation()
-            if (location is DeviceLocationResult.Available) {
-                permissionDenied = false
-                if (centerOnFix) centerRequest++
-            }
+    LaunchedEffect(location, locating, centerOnFix) {
+        if (location is DeviceLocationResult.Available) {
+            permissionDenied = false
+            if (centerOnFix) centerRequest++
+        }
+        if (location is DeviceLocationResult.Available || !locating) {
             centerOnFix = false
-        } finally {
-            locating = false
         }
     }
 
@@ -268,7 +262,7 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions) {
                     mapItems.isEmpty() -> MapMessage("No destinations available")
                 }
                 when {
-                    locating -> MapMessage("Finding your location…")
+                    locating && fix == null -> MapMessage("Finding your location…")
                     location == DeviceLocationResult.ServicesDisabled -> TextButton(
                         onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     ) { Text("Turn on device location") }
@@ -285,11 +279,14 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
-                        enabled = !locating,
+                        enabled = !locating || fix != null,
                         onClick = {
-                            centerOnFix = true
-                            if (hasLocationPermission()) refreshLocation++
-                            else permission.launch(locationPermissions)
+                            if (hasLocationPermission()) {
+                                if (fix != null) centerRequest++ else centerOnFix = true
+                                locationViewModel.refreshLocation(forceRefresh = true)
+                            } else {
+                                permission.launch(locationPermissions)
+                            }
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {

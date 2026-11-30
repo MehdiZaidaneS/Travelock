@@ -252,7 +252,11 @@ fun TravelockNavGraph(
                     }
 
                     BottomNavTab.MAP.route -> mapStateHolder.SaveableStateProvider(BottomNavTab.MAP.route) {
-                        MapScreen(userId = loggedInUser.userId, visitActions = visitActions)
+                        MapScreen(
+                            userId = loggedInUser.userId,
+                            visitActions = visitActions,
+                            locationViewModel = locationViewModel,
+                        )
                     }
 
                     BottomNavTab.PROFILE.route -> ProfileScreen(
