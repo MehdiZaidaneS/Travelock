@@ -91,7 +91,7 @@ class SharePostFlowTest {
         assertEquals(PostVisibility.FRIENDS, sharing.state.value.visibility)
         compose.onNodeWithText("Caption (optional)").performScrollTo().performTextInput("A memory")
         compose.onNodeWithText("Not now").performScrollTo().performClick()
-        compose.onNodeWithText("Destination unlocked!").assertExists()
+        compose.onNodeWithText("Visit saved").assertExists()
         assertEquals(0, posts); assertNull(savedRequest)
     }
 

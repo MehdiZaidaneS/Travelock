@@ -31,6 +31,7 @@ fun ExtendedDestinationCard(
     busy: Boolean = false,
     verifying: Boolean = false,
     sharing: Boolean = false,
+    completed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val currentBusy by rememberUpdatedState(busy)
@@ -64,7 +65,12 @@ fun ExtendedDestinationCard(
         ) {
             Row(Modifier.padding(horizontal = 20.dp).padding(top = if (verifying || sharing) 20.dp else 0.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (sharing) "Share photo" else if (verifying) "Verify your visit" else "Destination", style = MaterialTheme.typography.labelLarge,
+                    Text(when {
+                        sharing -> "Share photo"
+                        completed -> "Completed visit"
+                        verifying -> "Verify your visit"
+                        else -> "Destination"
+                    }, style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(destination.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
@@ -77,7 +83,7 @@ fun ExtendedDestinationCard(
                     .padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!sharing && destination.image.isNotBlank()) {
+                if (!completed && !sharing && destination.image.isNotBlank()) {
                     Surface(shape = RoundedCornerShape(16.dp)) {
                         AsyncImage(
                             model = destination.image, contentDescription = destination.name,
@@ -85,7 +91,7 @@ fun ExtendedDestinationCard(
                             contentScale = ContentScale.Crop,
                         )
                     }
-                } else if (!sharing && !verifying) {
+                } else if (!completed && !sharing && !verifying) {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Box(Modifier.height(80.dp), contentAlignment = Alignment.Center) {
@@ -94,7 +100,7 @@ fun ExtendedDestinationCard(
                         }
                     }
                 }
-                if (!sharing && !verifying && destination.description.isNotBlank()) {
+                if (!completed && !sharing && !verifying && destination.description.isNotBlank()) {
                     Text(destination.description, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -103,7 +109,11 @@ fun ExtendedDestinationCard(
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.LocalOffer, contentDescription = null)
-                            Text("${destination.discount.toInt()}% partner discount when unlocked", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                if (completed) "${destination.discount.toInt()}% partner discount available"
+                                else "${destination.discount.toInt()}% partner discount when unlocked",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                     }
                 }

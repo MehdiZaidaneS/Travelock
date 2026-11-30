@@ -11,7 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.data.model.Destination
+import com.example.travelock.data.model.UserUnlock
 import com.example.travelock.ui.components.DestinationCard
+import com.example.travelock.ui.visit.CompletedVisitCard
 
 enum class VisitListTab { PLANNED, COMPLETED }
 
@@ -20,7 +22,7 @@ fun LazyListScope.yourVisitsSection(
     selectedTab: VisitListTab,
     onTabSelected: (VisitListTab) -> Unit,
     planned: List<Destination>,
-    completed: List<Destination>,
+    completed: List<UserUnlock>,
     loading: Boolean,
     error: String?,
     onRetry: () -> Unit,
@@ -54,8 +56,8 @@ fun LazyListScope.yourVisitsSection(
             }
         }
         else -> {
-            val destinations = if (isCompleted) completed else planned
-            if (destinations.isEmpty()) item(key = "visits_empty") {
+            val isEmpty = if (isCompleted) completed.isEmpty() else planned.isEmpty()
+            if (isEmpty) item(key = "visits_empty") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (isCompleted) "Your completed destinations will appear here after you verify a visit."
@@ -72,17 +74,20 @@ fun LazyListScope.yourVisitsSection(
                     }
                 }
             }
-            if (isCompleted && destinations.isNotEmpty()) item(key = "completed_hint") {
-                Text("Open a destination to view your visit or share its photo.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            items(destinations, key = { "visit_${selectedTab.name}_${it.destinationId}" }) { destination ->
-                DestinationCard(
-                    destination = destination,
-                    isLocked = !isCompleted,
-                    isEnrolled = !isCompleted,
-                    onClick = { onOpenDestination(destination, isCompleted) },
-                )
+            if (isCompleted) {
+                items(completed, key = { "visit_completed_${it.unlockId}" }) { unlock ->
+                    val destination = unlock.destination ?: return@items
+                    CompletedVisitCard(destination, unlock.unlockedAt) { onOpenDestination(destination, true) }
+                }
+            } else {
+                items(planned, key = { "visit_planned_${it.destinationId}" }) { destination ->
+                    DestinationCard(
+                        destination = destination,
+                        isLocked = true,
+                        isEnrolled = true,
+                        onClick = { onOpenDestination(destination, false) },
+                    )
+                }
             }
         }
     }

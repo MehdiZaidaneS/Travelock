@@ -34,12 +34,25 @@ class VisitFlowController(
     private val retry: suspend (VisitAttempt, String) -> VisitCompletionResult,
     private val cancel: suspend (VisitAttempt) -> Unit,
     private val unenrol: suspend (String) -> Unit,
+    private val loadCompletedVisit: suspend (String) -> VisitAttempt? = { null },
+    private val downloadCompletedPhoto: suspend (VisitAttempt) -> ByteArray? = { null },
+    private val loadLocationName: suspend (String) -> String? = { null },
 ) {
     private val mutableState = MutableStateFlow(VisitFlowState())
     val state = mutableState.asStateFlow()
     private var value: VisitFlowState
         get() = mutableState.value
         set(value) { mutableState.value = value }
+
+    internal suspend fun getCompletedVisit(destinationId: String): VisitAttempt? =
+        loadCompletedVisit(destinationId)?.also { visit ->
+            check(visit.userId == userId && visit.destinationId == destinationId &&
+                visit.completedAt != null && visit.cancelledAt == null)
+        }
+
+    internal suspend fun getCompletedPhoto(visit: VisitAttempt): ByteArray? = downloadCompletedPhoto(visit)
+
+    internal suspend fun getLocationName(locationId: String): String? = loadLocationName(locationId)
 
     suspend fun initialize() {
         if (value.initialized) return

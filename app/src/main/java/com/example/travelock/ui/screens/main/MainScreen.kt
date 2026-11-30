@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 
 import com.example.travelock.data.model.Location
 import com.example.travelock.data.model.Destination
+import com.example.travelock.data.model.UserUnlock
 import com.example.travelock.data.repository.LocationRepository
 import com.example.travelock.data.repository.UserUnlockRepository
 import com.example.travelock.data.repository.UserEnrolmentRepository
@@ -75,7 +76,7 @@ fun MainScreen(
     var unlockError by remember {
         mutableStateOf<String?>(null)
     }
-    var completedDestinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
+    var completedVisits by remember { mutableStateOf<List<UserUnlock>>(emptyList()) }
     var selectedVisitTab by rememberSaveable { mutableStateOf(VisitListTab.PLANNED) }
     var unlockRetry by remember { mutableStateOf(0) }
     var enrolledDestinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
@@ -114,8 +115,8 @@ fun MainScreen(
             unlockedDestinationIds = unlocks
                 .map { it.destinationId }
                 .toSet()
-            completedDestinations = unlocks.sortedByDescending { it.unlockedAt }
-                .mapNotNull { it.destination }.distinctBy { it.destinationId }
+            completedVisits = unlocks.filter { it.destination != null }
+                .sortedByDescending { it.unlockedAt }.distinctBy { it.destinationId }
 
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
@@ -233,7 +234,7 @@ fun MainScreen(
                 selectedTab = selectedVisitTab,
                 onTabSelected = { selectedVisitTab = it },
                 planned = enrolledDestinations.filter { it.destinationId !in unlockedDestinationIds },
-                completed = completedDestinations,
+                completed = completedVisits,
                 loading = isLoadingUnlocks || (selectedVisitTab == VisitListTab.PLANNED && isLoadingEnrolments),
                 error = unlockError ?: enrolmentError.takeIf { selectedVisitTab == VisitListTab.PLANNED },
                 onRetry = { unlockRetry++; enrolmentRetry++ },

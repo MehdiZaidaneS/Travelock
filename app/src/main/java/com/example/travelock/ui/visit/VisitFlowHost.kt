@@ -21,8 +21,10 @@ import com.example.travelock.data.model.Destination
 import com.example.travelock.data.model.Post
 import com.example.travelock.data.qr.QrCodeScanner
 import com.example.travelock.data.repository.DestinationRepository
+import com.example.travelock.data.repository.LocationRepository
 import com.example.travelock.data.repository.UserEnrolmentRepository
 import com.example.travelock.data.repository.UserUnlockRepository
+import com.example.travelock.data.repository.VisitPhotoRepository
 import com.example.travelock.data.visit.VisitCompletionCoordinator
 import com.example.travelock.ui.components.ExtendedDestinationCard
 import com.example.travelock.ui.share.SharePostController
@@ -35,6 +37,7 @@ fun rememberVisitFlowController(userId: String): VisitFlowController {
     return remember(userId, context) {
         val store = VisitProgressStore(context)
         val unlocks = UserUnlockRepository()
+        val locations = LocationRepository()
         val enrolments = UserEnrolmentRepository()
         val completion = VisitCompletionCoordinator(context)
         val cancellation = VisitCancellationCoordinator(context)
@@ -45,6 +48,9 @@ fun rememberVisitFlowController(userId: String): VisitFlowController {
             enrol = { enrolments.enrolInDestination(it) }, unenrol = enrolments::unenrolFromDestination,
             start = unlocks::startVisit, capture = completion::completeCapturedVisit,
             retry = completion::completeUploadedVisit, cancel = { cancellation.cancel(it) },
+            loadCompletedVisit = unlocks::getLatestCompletedVisit,
+            downloadCompletedPhoto = VisitPhotoRepository()::downloadCompletedPhoto,
+            loadLocationName = { locations.getLocation(it)?.name },
         )
     }
 }
@@ -90,7 +96,8 @@ fun VisitFlowHost(
                 }
             }
             ExtendedDestinationCard(destination, onBack = requestClose,
-                busy = state.busy || shareState?.busy == true, verifying = state.verifying, sharing = sharing) {
+                busy = state.busy || shareState?.busy == true, verifying = state.verifying, sharing = sharing,
+                completed = state.destinationUnlocked) {
                 if (sharing && shareController != null) {
                     SharePostPanel(shareController, destination, onBack = { sharing = false }, onDone = controller::close,
                         onViewInFeed = { post -> controller.close(); onViewInFeed(post) })
@@ -137,13 +144,7 @@ private fun VisitDestinationPanel(state: VisitFlowState, controller: VisitFlowCo
     var confirmation by rememberSaveable(destination.destinationId) { mutableStateOf<String?>(null) }
     val active = visit != null && !progress.completed
     if (state.destinationUnlocked) {
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("Destination unlocked!", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("Your visit to ${destination.name} has been verified and saved.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
+        CompletedVisitDetails(destination, controller, justUnlocked = visit != null && progress.completed)
         state.error?.let { VisitErrorNotice(it) }
         if (onShare != null) {
             Button(onClick = onShare, enabled = !state.busy, colors = primaryActionColors(), modifier = Modifier.fillMaxWidth()) { Text("Share photo") }
