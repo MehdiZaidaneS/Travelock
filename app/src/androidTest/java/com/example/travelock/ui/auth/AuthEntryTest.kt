@@ -15,8 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,6 +26,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.travelock.data.model.AuthUser
 import com.example.travelock.data.model.Profile
 import com.example.travelock.data.model.ProfileOnboardingState
+import com.example.travelock.ui.theme.ThemeMode
+import com.example.travelock.ui.theme.TravelockTheme
 import java.io.File
 import java.time.Instant
 import org.junit.Rule
@@ -32,6 +36,38 @@ import org.junit.Assert.*
 
 class AuthEntryTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun welcomeUsesTheThemeToggleAndOpensAccountFlows() {
+        val gateway = FakeGateway().apply { current = ProfileOnboardingState.SignedOut }
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            val flow = remember { AuthFlowController(scope, gateway).apply { restore() } }
+            val state by flow.state.collectAsState()
+            var mode by remember { mutableStateOf(ThemeMode.LIGHT) }
+            TravelockTheme(themeMode = mode, onThemeModeChange = { mode = it }) {
+                AuthEntry(flow, state)
+            }
+        }
+        compose.onNodeWithText("Discover Helsinki, one place at a time").assertIsDisplayed()
+        if (InstrumentationRegistry.getArguments().getString("captureWelcomePreview") == "true") {
+            android.os.SystemClock.sleep(1_500)
+            saveScreenshot("welcome-framed")
+        }
+        compose.onNodeWithContentDescription("Switch to dark mode").performClick()
+        compose.onNodeWithContentDescription("Switch to light mode").assertIsDisplayed()
+        compose.onNodeWithText("Log in").performScrollTo().performClick()
+        compose.onNodeWithText("Welcome Back").assertIsDisplayed()
+        compose.onNodeWithText("Email", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Continue with Google").performScrollTo().assertIsDisplayed()
+        if (InstrumentationRegistry.getArguments().getString("captureAccountPreview") == "true") {
+            compose.onNodeWithContentDescription("Back to welcome").performScrollTo()
+            saveScreenshot("account-login")
+        }
+        compose.onNodeWithContentDescription("Back to welcome").performScrollTo().performClick()
+        compose.onNodeWithText("Create an account").performScrollTo().performClick()
+        compose.onNodeWithText("Create Account").assertIsDisplayed()
+        compose.onNodeWithText("Confirm Password", useUnmergedTree = true).assertExists()
+    }
 
     @Test fun forgotPasswordCompletesRecoveryAndReturnsToLogin() {
         val gateway = FakeGateway().apply { current = ProfileOnboardingState.SignedOut }

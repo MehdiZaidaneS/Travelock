@@ -47,13 +47,6 @@ fun TravelockTopAppBar(
     showBackButton: Boolean = false,
     onBackClick: () -> Unit = {}
 ) {
-    val isDark = when (currentThemeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    val nextThemeMode = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
-
     TopAppBar(
         navigationIcon = {
             if (showBackButton) {
@@ -100,12 +93,7 @@ fun TravelockTopAppBar(
             }
         },
         actions = {
-            IconButton(onClick = { onThemeModeChange(nextThemeMode) }) {
-                Icon(
-                    imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
-                    contentDescription = if (isDark) "Switch to light mode" else "Switch to dark mode",
-                )
-            }
+            ThemeModeToggle(currentThemeMode, onThemeModeChange)
 
             // Notification Bell Icon with Unread Badge
             IconButton(onClick = onNotificationsClick) {
@@ -130,5 +118,20 @@ fun TravelockTopAppBar(
             titleContentColor = MaterialTheme.colorScheme.onSurface
         )
     )
+}
+
+@Composable
+internal fun ThemeModeToggle(currentMode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
+    val isDark = when (currentMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    IconButton(onClick = { onModeChange(if (isDark) ThemeMode.LIGHT else ThemeMode.DARK) }) {
+        Icon(
+            imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+            contentDescription = if (isDark) "Switch to light mode" else "Switch to dark mode",
+        )
+    }
 }
 
