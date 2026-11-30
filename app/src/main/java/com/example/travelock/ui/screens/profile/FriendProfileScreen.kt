@@ -3,6 +3,8 @@ package com.example.travelock.ui.screens.profile
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -82,64 +84,18 @@ fun FriendProfileScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    UserAvatarCircle(
-                        name = displayName,
-                        username = displayUsername,
-                        size = 76.dp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "@$displayUsername",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "${unlockedDestinations.size} Destinations Unlocked • ${achievements.size} Achievements",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-
-        item {
-            Text(
-                text = "$displayName's Achievements",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        items(MockLocations.allLocations, key = { "friend-ach-${it.locationId}" }) { location ->
-            val isUnlocked = achievements.any { it.location.locationId == location.locationId }
-            AchievementBadgeCard(
-                location = location,
-                isUnlocked = isUnlocked
+            ProfileOverviewCard(
+                displayName = displayName,
+                username = displayUsername,
+                placesVisited = unlockedDestinations.size,
+                badgesEarned = achievements.size,
+                avatar = { UserAvatarCircle(name = displayName, username = displayUsername, size = 56.dp) },
             )
         }
 
         item {
             Text(
-                text = "$displayName's Unlocked Destinations",
+                text = "Places visited (${unlockedDestinations.size})",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -147,11 +103,14 @@ fun FriendProfileScreen(
 
         if (unlockedDestinations.isEmpty()) {
             item {
-                Text(
-                    text = "$displayName hasn't unlocked any destinations yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Text(
+                        text = "No visited places to show.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    )
+                }
             }
         } else {
             items(unlockedDestinations, key = { it.unlockId }) { unlock ->
@@ -164,13 +123,32 @@ fun FriendProfileScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 ) {
-                    Text(
-                        text = "✅ $destName",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(destName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
+        }
+
+        item {
+            Text(
+                text = "Location badges",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        items(MockLocations.allLocations, key = { "friend-ach-${it.locationId}" }) { location ->
+            val isUnlocked = achievements.any { it.location.locationId == location.locationId }
+            AchievementBadgeCard(
+                location = location,
+                isUnlocked = isUnlocked
+            )
         }
     }
 }

@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.travelock.data.model.User
 import com.example.travelock.data.model.Destination
@@ -79,72 +78,28 @@ fun ProfileScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // User Header Card (PBI-26)
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+            ProfileOverviewCard(
+                displayName = uiState.name.ifBlank { "Travelock Traveler" },
+                username = uiState.username,
+                placesVisited = uiState.unlocks.size,
+                badgesEarned = uiState.achievements.size,
+                avatar = { ProfilePhotoAvatar(user = user, size = 56.dp) },
+                joinedText = joinedText,
+                friendCount = uiState.friends.size,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                Button(
+                    onClick = onEditProfileClick,
+                    enabled = allowProfileEditing && !uiState.isLoading,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = primaryActionColors(),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ProfilePhotoAvatar(user = user, size = 56.dp)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = uiState.name.ifBlank { "Travelock Traveler" },
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (uiState.username.isNotBlank()) {
-                                Text(
-                                    text = "@${uiState.username}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                text = joinedText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        ProfileStatColumn(count = uiState.unlocks.size, label = "Unlocked")
-                        ProfileStatColumn(count = uiState.achievements.size, label = "Achievements")
-                        ProfileStatColumn(count = uiState.friends.size, label = "Friends")
-                    }
-
-                    Button(
-                        onClick = onEditProfileClick,
-                        enabled = allowProfileEditing && !uiState.isLoading,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        colors = primaryActionColors(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp),
-                        )
-                        Text("Edit Profile")
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                    Text("Edit Profile")
                 }
             }
         }
@@ -203,7 +158,7 @@ fun ProfileScreen(
         // Unlocked Destinations Section (PBI-26)
         item {
             Text(
-                text = "Unlocked Destinations (${uiState.unlocks.size})",
+                text = "Places visited (${uiState.unlocks.size})",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -218,7 +173,7 @@ fun ProfileScreen(
                     )
                 ) {
                     Text(
-                        text = "You haven't unlocked any destinations yet. Explore a location to unlock places!",
+                        text = "Your verified visits will appear here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(14.dp)
@@ -269,7 +224,7 @@ fun ProfileScreen(
         // Achievements Section (PBI-27)
         item {
             Text(
-                text = "Achievements (${uiState.achievements.size}/${uiState.allLocations.size})",
+                text = "Location badges (${uiState.achievements.size}/${uiState.allLocations.size})",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -420,22 +375,5 @@ fun ProfileScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ProfileStatColumn(count: Int, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
