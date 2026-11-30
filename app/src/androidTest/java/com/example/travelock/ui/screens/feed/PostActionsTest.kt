@@ -2,30 +2,38 @@ package com.example.travelock.ui.screens.feed
 
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.travelock.data.model.Destination
 import com.example.travelock.data.model.Post
 import com.example.travelock.data.model.PostInteractionSummary
 import com.example.travelock.data.model.PostVisibility
 import com.example.travelock.data.model.ProfileSummary
+import com.example.travelock.ui.components.PostPhoto
 import com.example.travelock.ui.theme.ThemeMode
 import com.example.travelock.ui.theme.TravelockTheme
 import com.example.travelock.ui.viewmodel.FeedViewModel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -50,14 +58,23 @@ class PostActionsTest {
     private var deleteAttempts = 0
     private val completeDelete = CompletableDeferred<Unit>()
 
-    private fun show(theme: ThemeMode, currentUserId: String = "author", fontScale: Float = 1f) {
+    private fun show(
+        theme: ThemeMode,
+        currentUserId: String = "author",
+        fontScale: Float = 1f,
+        friendsFeedEmpty: Boolean = false,
+    ) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 val feed = remember {
                     FeedViewModel(
-                        loadPosts = { _, _ ->
-                            listOfNotNull(savedPost?.let { FeedPostItem(it, profile, destination, interaction, emptyList()) })
+                        loadPosts = { filter, _ ->
+                            if (friendsFeedEmpty && filter == FeedFilter.FRIENDS) {
+                                emptyList()
+                            } else {
+                                listOfNotNull(savedPost?.let { FeedPostItem(it, profile, destination, interaction, emptyList()) })
+                            }
                         },
                         saveCaption = { id, caption ->
                             assertEquals(initialPost.postId, id)
@@ -137,6 +154,48 @@ class PostActionsTest {
         show(ThemeMode.LIGHT, currentUserId = "another-user")
         compose.onNodeWithText(initialPost.imageDescription).assertIsDisplayed()
         compose.onNodeWithContentDescription("Post options").assertDoesNotExist()
+    }
+
+    @Test fun emptyFriendsFeedCanOpenPublicPosts() {
+        show(ThemeMode.DARK, friendsFeedEmpty = true)
+        compose.onNodeWithText("Browse public posts").performClick()
+        compose.onNodeWithText("Public Discovery Feed").assertIsDisplayed()
+        compose.onNodeWithText(initialPost.imageDescription).assertExists()
+        compose.onNodeWithText("Browse public posts").assertDoesNotExist()
+    }
+
+    @Test fun portraitPhotoKeepsTheTopAndBottomVisible() {
+        val bitmap = Bitmap.createBitmap(160, 320, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(160 * 320) { index ->
+            when (index / 160) {
+                in 0..15 -> android.graphics.Color.RED
+                in 304..319 -> android.graphics.Color.BLUE
+                else -> android.graphics.Color.WHITE
+            }
+        }
+        bitmap.setPixels(pixels, 0, 160, 0, 0, 160, 320)
+        val encoded = ByteArrayOutputStream().use { output ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            output.toByteArray()
+        }
+        bitmap.recycle()
+
+        compose.setContent {
+            TravelockTheme(themeMode = ThemeMode.LIGHT) {
+                Box(Modifier.size(200.dp, 260.dp)) {
+                    PostPhoto(encoded, "Portrait post photo")
+                }
+            }
+        }
+        val photo = compose.onNodeWithContentDescription("Portrait post photo")
+        compose.waitUntil(5_000) {
+            val bounds = photo.fetchSemanticsNode().boundsInRoot
+            bounds.height > bounds.width
+        }
+        val image = photo.captureToImage().toPixelMap()
+        assertEquals(Color.Red, image[image.width / 2, 4])
+        assertEquals(Color.Blue, image[image.width / 2, image.height - 5])
+        screenshot("portrait-photo-light")
     }
 
     private fun screenshot(name: String) {

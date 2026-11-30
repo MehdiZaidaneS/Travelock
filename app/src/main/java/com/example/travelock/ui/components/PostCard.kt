@@ -1,5 +1,6 @@
 package com.example.travelock.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -159,15 +160,11 @@ fun PostCard(
                 }
             }
 
-            // Post Image Banner (Coil AsyncImage with fallback to illustration)
-            if (postImageBytes != null) {
-                AsyncImage(
-                    model = postImageBytes,
+            val imageBytes = postImageBytes
+            if (imageBytes != null) {
+                PostPhoto(
+                    imageBytes = imageBytes,
                     contentDescription = destination?.name ?: "Post photo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(210.dp)
                 )
             } else {
                 HelsinkiIllustrationBanner(
@@ -285,6 +282,27 @@ fun PostCard(
             }
         }
     }
+}
+
+@Composable
+internal fun PostPhoto(imageBytes: ByteArray, contentDescription: String) {
+    var aspectRatio by remember(imageBytes) { mutableFloatStateOf(4f / 3f) }
+    AsyncImage(
+        model = imageBytes,
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        onSuccess = { state ->
+            val image = state.result.drawable
+            if (image.intrinsicWidth > 0 && image.intrinsicHeight > 0) {
+                // Fit very tall or wide photos inside a readable feed card.
+                aspectRatio = (image.intrinsicWidth.toFloat() / image.intrinsicHeight).coerceIn(4f / 5f, 2f)
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspectRatio)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    )
 }
 
 @Composable

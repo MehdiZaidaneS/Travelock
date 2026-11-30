@@ -21,6 +21,7 @@ import com.example.travelock.data.model.Post
 import com.example.travelock.ui.components.PostCard
 import com.example.travelock.ui.components.TravelockSearchBar
 import com.example.travelock.ui.components.UserAvatarCircle
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.ui.viewmodel.FeedViewModel
 
 /**
@@ -229,18 +230,32 @@ fun FeedScreen(
                     CircularProgressIndicator()
                 }
             }
-        } else if (uiState.posts.isEmpty()) {
+        } else if (uiState.posts.isEmpty() && uiState.errorMessage == null) {
             item {
-                Text(
-                    text = if (uiState.feedFilter == FeedFilter.FRIENDS) {
-                        "No recent photo posts from you or your friends yet."
-                    } else {
-                        "No public photo posts found."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
-                )
+                val friendsFeed = uiState.feedFilter == FeedFilter.FRIENDS
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = if (friendsFeed) {
+                            "No recent photo posts from you or your friends yet."
+                        } else {
+                            "No public photo posts found."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (friendsFeed) {
+                        Button(
+                            onClick = { feedViewModel.setFeedFilter(FeedFilter.PUBLIC) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = primaryActionColors(),
+                        ) {
+                            Text("Browse public posts")
+                        }
+                    }
+                }
             }
         } else {
             items(uiState.posts, key = { it.post.postId }) { feedPostItem ->
