@@ -60,6 +60,7 @@ import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.travelock.data.location.DeviceLocationResult
 import com.example.travelock.ui.viewmodel.LocationViewModel
 import com.example.travelock.data.model.DestinationMapItem
@@ -114,6 +115,7 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
     var destinationError by remember(userId) { mutableStateOf(false) }
     var refreshDestinations by remember { mutableIntStateOf(0) }
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    var locationPermissionRevision by remember { mutableIntStateOf(0) }
     var centerOnFix by remember { mutableStateOf(false) }
     var centerRequest by remember { mutableIntStateOf(0) }
     var camera by rememberSaveable(userId) { mutableStateOf<DoubleArray?>(null) }
@@ -134,7 +136,14 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permissionDenied = !hasLocationPermission()
         centerOnFix = !permissionDenied
+        locationPermissionRevision++
         locationViewModel.refreshLocation()
+    }
+
+    LaunchedEffect(lifecycle, locationViewModel, locationPermissionRevision) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            locationViewModel.trackMapLocation()
+        }
     }
 
     DisposableEffect(lifecycle, locationViewModel) {

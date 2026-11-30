@@ -28,6 +28,13 @@ class LocationViewModel(
     val isLocating: StateFlow<Boolean> = _isLocating.asStateFlow()
     private var locationJob: Job? = null
 
+    suspend fun trackMapLocation() {
+        locationProvider.watchBrowsingLocation().collect { result ->
+            locationJob?.cancel()
+            _currentLocation.value = result
+        }
+    }
+
     fun refreshLocation(forceRefresh: Boolean = false) {
         if (locationJob?.isActive == true) return
         locationJob = viewModelScope.launch {
