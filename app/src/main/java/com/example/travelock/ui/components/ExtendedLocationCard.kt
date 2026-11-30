@@ -3,11 +3,10 @@ package com.example.travelock.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import com.example.travelock.data.model.Location
 import com.example.travelock.data.model.Destination
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.*
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
@@ -28,7 +28,8 @@ fun ExtendedLocationCard(
     unlockedDestinationIds: Set<String>,
     onBack: () -> Unit,
     onDestinationSelected: (Destination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enrolledDestinationIds: Set<String> = emptySet(),
 ) {
 
     val unlockedCount = location.destinations.count { destination ->
@@ -48,6 +49,7 @@ fun ExtendedLocationCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(280.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AsyncImage(
                     model = location.image,
@@ -62,28 +64,26 @@ fun ExtendedLocationCard(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.3f),
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = 0.8f)
-                                )
-                            )
+                                0.3f to Color.Transparent,
+                                0.65f to Color.Black.copy(alpha = 0.62f),
+                                1f to Color.Black.copy(alpha = 0.88f),
+                            ),
                         )
                 )
 
                 // BACK BUTTON
-                IconButton(
+                FilledIconButton(
                     onClick = onBack,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(16.dp)
-                        .background(
-                            Color.White.copy(alpha = 0.7f),
-                            RoundedCornerShape(50)
-                        )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Go back",
                     )
                 }
@@ -96,6 +96,9 @@ fun ExtendedLocationCard(
                         .padding(20.dp),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -109,7 +112,7 @@ fun ExtendedLocationCard(
                 Text(
                     text = location.description,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color.Black
+                    color = MaterialTheme.colorScheme.onBackground
                 )
 
                 // DESTINATIONS HEADING
@@ -154,6 +157,7 @@ fun ExtendedLocationCard(
                     DestinationCard(
                         destination = destination,
                         isLocked = destination.destinationId !in unlockedDestinationIds,
+                        isEnrolled = destination.destinationId in enrolledDestinationIds,
                         onClick = {
                             onDestinationSelected(destination)
                         }

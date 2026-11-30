@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.R
 import com.example.travelock.data.camera.VisitPhotoFiles
 import com.example.travelock.data.model.VisitAttempt
@@ -117,7 +118,7 @@ fun VisitCameraButton(
             }
         },
         modifier = modifier,
-        colors = visitButtonColors(),
+        colors = primaryActionColors(),
         enabled = enabled && visit.completedAt == null && visit.cancelledAt == null && pendingFile == null && !preparingPhoto,
     ) {
         Text(stringResource(if (preparingPhoto) R.string.visit_photo_preparing else R.string.visit_photo_take))

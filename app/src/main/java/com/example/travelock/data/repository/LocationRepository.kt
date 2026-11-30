@@ -5,11 +5,9 @@ import android.location.Location as AndroidLocation
 import com.example.travelock.data.SupabaseProvider
 import com.example.travelock.data.model.Location
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
 
-class LocationRepository(
-    private val destinationRepository: DestinationRepository =
-        DestinationRepository()
-) {
+class LocationRepository {
 
     private val supabase = SupabaseProvider.client
 
@@ -56,7 +54,7 @@ class LocationRepository(
         }
     }
 
-    // Search locations and include their destinations
+    // Include the complete destination list for each matching location.
     suspend fun searchLocations(
         query: String,
         userLatitude: Double? = null,
@@ -65,25 +63,13 @@ class LocationRepository(
 
         val searchTerm = query.trim()
 
-        val locations = if (searchTerm.isEmpty()) {
-            getLocations()
-        } else {
-            supabase.from("locations")
-                .select {
-                    filter {
-                        ilike("name", "%$searchTerm%")
-                    }
-                }
-                .decodeList<Location>()
-        }
-
-        // Include destinations
-        val locationsWithDestinations = locations.map { location ->
-            location.copy(
-                destinations = destinationRepository
-                    .getDestinationsByLocation(location.locationId)
-            )
-        }
+        val locationsWithDestinations = supabase.from("locations")
+            .select(Columns.raw("*,destinations(*)"))
+            .decodeList<Location>()
+            .filter { location ->
+                location.name.contains(searchTerm, ignoreCase = true) ||
+                    location.destinations.any { it.name.contains(searchTerm, ignoreCase = true) }
+            }
 
         // Sort by distance if coordinates are available
         if (userLatitude != null && userLongitude != null) {

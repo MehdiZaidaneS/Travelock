@@ -37,6 +37,7 @@ class YourVisitsFlowTest {
     private var photoReads = 0
     private var posts = 0
     private var retries = 0
+    private var browseRequests = 0
     private val sharing = SharePostController("user", "completed", { visit }, { null },
         { photoReads++; byteArrayOf(1) }, { null }, {}, {}, { _, _ -> posts++; error("No publish expected") })
     private val controller = VisitFlowController("user", { VisitProgress() }, {}, { completed },
@@ -63,7 +64,7 @@ class YourVisitsFlowTest {
                                 yourVisitsSection(selected, { selected = it },
                                     if (empty) emptyList() else listOf(planned),
                                     if (empty) emptyList() else listOf(completed), false, error,
-                                    { retries++ }, actions.onOpenDestination)
+                                    { retries++ }, actions.onOpenDestination, { browseRequests++ })
                                 item { Text("Explore more") }
                             }
                         }
@@ -79,8 +80,11 @@ class YourVisitsFlowTest {
         show()
         compose.onNodeWithText("Planned").assertIsSelected()
         compose.onNodeWithText("Planned library").assertExists()
+        compose.onNodeWithText("Enrolled").assertExists()
+        compose.onNodeWithText("Locked").assertDoesNotExist()
         compose.onNodeWithText("Completed library").assertDoesNotExist()
         compose.onNodeWithText("Completed").performClick().assertIsSelected()
+        compose.onNodeWithText("Visited").assertExists()
         compose.onNodeWithText("Planned library").assertDoesNotExist()
         screenshot("completed-tab")
         compose.onNodeWithText("Completed library").performClick()
@@ -96,6 +100,8 @@ class YourVisitsFlowTest {
         compose.onNodeWithText("Planned").performClick()
         compose.onNodeWithText("Planned library").performClick()
         compose.onNodeWithText("Verify visit").performScrollTo().assertExists()
+        compose.onNodeWithText("You must be within 50 m of this destination to verify your visit.").assertExists()
+        compose.onNodeWithText("50 m").assertDoesNotExist()
         compose.onNodeWithText("Destination unlocked!").assertDoesNotExist()
     }
 
@@ -112,8 +118,11 @@ class YourVisitsFlowTest {
 
     @Test fun emptyTabsRemainUsableWithLargeTextAndDarkTheme() {
         show(largeText = true, empty = true)
-        compose.onNodeWithText("Enroll in a destination to plan your next visit.").assertExists()
+        compose.onNodeWithText("No planned visits yet.").assertExists()
+        compose.onNodeWithText("Browse destinations").performClick()
+        assertEquals(1, browseRequests)
         compose.onNodeWithText("Completed").performClick().assertIsSelected()
+        compose.onNodeWithText("Browse destinations").assertDoesNotExist()
         compose.onNodeWithText("Your completed destinations will appear here after you verify a visit.").assertExists()
         screenshot("completed-empty-dark-large-text")
         compose.onNodeWithText("Planned").performClick().assertIsSelected()

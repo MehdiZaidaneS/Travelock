@@ -1,28 +1,18 @@
 package com.example.travelock.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import com.example.travelock.data.model.Destination
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,14 +30,13 @@ fun DestinationCard(
     destination: Destination,
     isLocked: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isEnrolled: Boolean = false,
 ) {
 
     Card(
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(200.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = Color.Black
@@ -58,20 +47,20 @@ fun DestinationCard(
     ) {
 
         Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxWidth()
         ) {
 
             AsyncImage(
                 model = destination.image,
                 contentDescription = destination.name,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop
             )
 
             // Dark overlay
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -85,7 +74,8 @@ fun DestinationCard(
             // Card content
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .heightIn(min = 200.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -96,46 +86,12 @@ fun DestinationCard(
                     horizontalArrangement = Arrangement.End
                 ) {
 
-                    Surface(
-                        shape = RoundedCornerShape(50.dp),
-                        color = if (isLocked)
-                            Color.Black.copy(alpha = 0.65f)
-                        else
-                            Color.Blue.copy(alpha = 0.65f)
-
-                    ) {
-
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = 12.dp,
-                                vertical = 7.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-
-                            Icon(
-                                imageVector = if (isLocked)
-                                    Icons.Default.Lock
-                                else
-                                    Icons.Default.LockOpen,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-
-                            Text(
-                                text = if (isLocked) "Locked" else "Visited",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
+                    DestinationVisitBadge(isLocked = isLocked, isEnrolled = isEnrolled)
                 }
 
                 // Location information
                 Column(
+                    modifier = Modifier.padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
@@ -162,20 +118,7 @@ fun DestinationCard(
                             fontWeight = FontWeight.SemiBold
                         )
 
-                    if (isLocked)
-                        OutlinedButton(
-                            onClick = onClick,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Color.White),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(
-                                text = "Unlock",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                    if (isLocked) DestinationDetailsButton(onClick)
                 }
             }
         }

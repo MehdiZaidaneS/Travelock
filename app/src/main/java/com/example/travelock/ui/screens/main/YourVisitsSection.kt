@@ -1,12 +1,15 @@
 package com.example.travelock.ui.screens.main
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.data.model.Destination
 import com.example.travelock.ui.components.DestinationCard
 
@@ -22,6 +25,7 @@ fun LazyListScope.yourVisitsSection(
     error: String?,
     onRetry: () -> Unit,
     onOpenDestination: (Destination, Boolean) -> Unit,
+    onBrowseDestinations: () -> Unit,
 ) {
     val isCompleted = selectedTab == VisitListTab.COMPLETED
     item(key = "your_visits_heading") {
@@ -52,17 +56,33 @@ fun LazyListScope.yourVisitsSection(
         else -> {
             val destinations = if (isCompleted) completed else planned
             if (destinations.isEmpty()) item(key = "visits_empty") {
-                Text(if (isCompleted) "Your completed destinations will appear here after you verify a visit."
-                    else "Enroll in a destination to plan your next visit.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isCompleted) "Your completed destinations will appear here after you verify a visit."
+                            else "No planned visits yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!isCompleted) {
+                        Button(
+                            onClick = onBrowseDestinations,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = primaryActionColors(),
+                        ) { Text("Browse destinations") }
+                    }
+                }
             }
             if (isCompleted && destinations.isNotEmpty()) item(key = "completed_hint") {
                 Text("Open a destination to view your visit or share its photo.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(destinations, key = { "visit_${selectedTab.name}_${it.destinationId}" }) { destination ->
-                DestinationCard(destination, isLocked = !isCompleted,
-                    onClick = { onOpenDestination(destination, isCompleted) })
+                DestinationCard(
+                    destination = destination,
+                    isLocked = !isCompleted,
+                    isEnrolled = !isCompleted,
+                    onClick = { onOpenDestination(destination, isCompleted) },
+                )
             }
         }
     }

@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
 import com.example.travelock.data.model.Location
@@ -19,11 +21,14 @@ import com.example.travelock.data.repository.UserEnrolmentRepository
 import com.example.travelock.data.location.DeviceLocationResult
 import com.example.travelock.data.repository.DestinationRepository
 import com.example.travelock.ui.components.DiscountCard
+import com.example.travelock.ui.components.DestinationCard
 
 import com.example.travelock.ui.components.ExtendedLocationCard
 import com.example.travelock.ui.components.LocationCard
 import com.example.travelock.ui.components.TravelockSearchBar
 import com.example.travelock.ui.visit.VisitFlowActions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -38,10 +43,18 @@ fun MainScreen(
 ) {
     val unlockRevision = visitActions?.revision ?: 0
     var searchQuery by remember { mutableStateOf("") }
+    val searchTerm = searchQuery.trim()
+    val isSearching = searchTerm.isNotEmpty()
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
 
     var locations by remember {
         mutableStateOf<List<Location>>(emptyList())
     }
+    var isLoadingCatalogue by remember { mutableStateOf(true) }
+    var catalogueFailed by remember { mutableStateOf(false) }
+    var catalogueRetry by remember { mutableIntStateOf(0) }
 
     var discounts by remember {
         mutableStateOf<List<Destination>>(emptyList())
@@ -66,6 +79,9 @@ fun MainScreen(
     var selectedVisitTab by rememberSaveable { mutableStateOf(VisitListTab.PLANNED) }
     var unlockRetry by remember { mutableStateOf(0) }
     var enrolledDestinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
+    val enrolledDestinationIds = remember(enrolledDestinations) {
+        enrolledDestinations.map { it.destinationId }.toSet()
+    }
     var isLoadingEnrolments by remember { mutableStateOf(true) }
     var enrolmentError by remember { mutableStateOf<String?>(null) }
     var enrolmentRetry by remember { mutableStateOf(0) }
@@ -110,20 +126,32 @@ fun MainScreen(
         }
     }
 
-    LaunchedEffect(destinationRepository){
-        discounts = destinationRepository.getDestinationsWithDiscounts()
+    LaunchedEffect(destinationRepository) {
+        discounts = try {
+            destinationRepository.getDestinationsWithDiscounts()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
-    // SEARCH LOCATIONS
-    LaunchedEffect(searchQuery, currentLocation) {
-        val availableLocation =
-            currentLocation as? DeviceLocationResult.Available
-
-        locations = locationRepository.searchLocations(
-            query = searchQuery,
-            userLatitude = availableLocation?.latitude,
-            userLongitude = availableLocation?.longitude
-        )
+    LaunchedEffect(locationRepository, availableLocation?.latitude, availableLocation?.longitude, catalogueRetry) {
+        isLoadingCatalogue = true
+        catalogueFailed = false
+        try {
+            locations = locationRepository.searchLocations(
+                query = "",
+                userLatitude = availableLocation?.latitude,
+                userLongitude = availableLocation?.longitude,
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            catalogueFailed = true
+        } finally {
+            isLoadingCatalogue = false
+        }
     }
 
     // YOUR NEXT TARGETS
@@ -141,6 +169,18 @@ fun MainScreen(
             }
             .take(3)
     }
+
+    val displayedLocations = if (isSearching) {
+        locations.filter { it.name.contains(searchTerm, ignoreCase = true) }
+    } else {
+        nextTargets
+    }
+    val matchingDestinations = if (isSearching) {
+        locations.flatMap { it.destinations }.filter { it.name.contains(searchTerm, ignoreCase = true) }
+    } else {
+        emptyList()
+    }
+    val availableDiscounts = discounts.filter { it.destinationId !in unlockedDestinationIds }
 
     // CHECK IF DESTINATION IS UNLOCKED
     fun isUnlocked(destinationId: String): Boolean {
@@ -160,6 +200,7 @@ fun MainScreen(
         ExtendedLocationCard(
             location = location,
             unlockedDestinationIds = unlockedDestinationIds,
+            enrolledDestinationIds = enrolledDestinationIds,
             isLocked = !isCompleted,
             onBack = {
                 selectedLocation = null
@@ -173,176 +214,115 @@ fun MainScreen(
         return
     }
 
-    // MAIN SCREEN
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = 20.dp,
-            vertical = 20.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        state = listState,
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-
-        // SEARCH BAR
-        item {
+        item(key = "explore_search") {
             TravelockSearchBar(
                 query = searchQuery,
-                onQueryChange = {
-                    searchQuery = it
-                }
+                onQueryChange = { searchQuery = it },
+                placeholderText = "Search locations or destinations",
             )
         }
 
-
-        if (searchQuery.isBlank()){
+        if (!isSearching) {
             yourVisitsSection(
-                selectedTab = selectedVisitTab, onTabSelected = { selectedVisitTab = it },
+                selectedTab = selectedVisitTab,
+                onTabSelected = { selectedVisitTab = it },
                 planned = enrolledDestinations.filter { it.destinationId !in unlockedDestinationIds },
                 completed = completedDestinations,
                 loading = isLoadingUnlocks || (selectedVisitTab == VisitListTab.PLANNED && isLoadingEnrolments),
                 error = unlockError ?: enrolmentError.takeIf { selectedVisitTab == VisitListTab.PLANNED },
                 onRetry = { unlockRetry++; enrolmentRetry++ },
-                onOpenDestination = { destination, unlocked -> visitActions?.onOpenDestination?.invoke(destination, unlocked) },
+                onOpenDestination = { destination, unlocked ->
+                    visitActions?.onOpenDestination?.invoke(destination, unlocked)
+                },
+                onBrowseDestinations = {
+                    focusManager.clearFocus()
+                    // Search, visit tabs, and the empty Planned state precede the locations heading.
+                    scope.launch { listState.animateScrollToItem(3) }
+                },
             )
-            // PROMOTIONS HEADER
-            item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Enjoy these promotions",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Text(
-                        text = "Discover destinations with special discounts",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // PROMOTIONS
-            item {
-                val availableDiscounts = discounts.filter { destination ->
-                    destination.destinationId !in unlockedDestinationIds
-                }
-
-                if (availableDiscounts.isNotEmpty()) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) {
-                        items(
-                            items = availableDiscounts,
-                            key = { "discount_${it.destinationId}" }
-                        ) { destination ->
-
-                            DiscountCard(
-                                destination = destination,
-                                isLocked = true,
-                                onClick = {
-                                    visitActions?.onOpenDestination?.invoke(destination, isUnlocked(destination.destinationId))
-                                },
-                                modifier = Modifier.width(280.dp)
-                            )
-                        }
-                    }
-                }
-            }
         }
 
-
-
-
-
-        // LOCATIONS HEADER
-        item {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = if (searchQuery.isBlank()) {
-                        "Your next targets"
-                    } else {
-                        "Search results (${locations.size})"
-                    },
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                Text(
-                    text = if (searchQuery.isBlank()) {
-                        "Discover new places around Helsinki"
-                    } else {
-                        "Locations matching \"$searchQuery\""
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        item(key = "explore_locations_heading") {
+            Text(
+                text = when {
+                    isSearching && !isLoadingCatalogue && !catalogueFailed ->
+                        "Search results (${displayedLocations.size + matchingDestinations.size})"
+                    isSearching -> "Search results"
+                    availableLocation != null -> "Nearby locations"
+                    else -> "Discover locations"
+                },
+                style = MaterialTheme.typography.titleLarge,
+            )
         }
 
-        // SELECT LOCATIONS TO DISPLAY
-        val displayedLocations = if (searchQuery.isBlank()) {
-            nextTargets
-        } else {
-            locations
-        }
-
-        // LOCATION CARDS
-        if (isLoadingUnlocks) {
-            item {
+        when {
+            isLoadingUnlocks || isLoadingCatalogue -> item {
                 CircularProgressIndicator()
             }
-        } else if (displayedLocations.isEmpty()) {
-            item {
+            catalogueFailed -> item {
+                Column {
+                    Text("Could not load destinations.", color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { catalogueRetry++ }) { Text("Retry") }
+                }
+            }
+            displayedLocations.isEmpty() && matchingDestinations.isEmpty() -> item {
                 Text(
-                    text = if (searchQuery.isBlank()) {
-                        "No new targets available."
-                    } else {
-                        "No locations found."
-                    },
+                    text = if (isSearching) "No locations or destinations found." else "No new locations to explore.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp)
                 )
             }
-        } else {
-            items(
-                items = displayedLocations,
-                key = { it.locationId }
-            ) { location ->
-
-                val unlockedCount = location.destinations.count { destination ->
-                    destination.destinationId in unlockedDestinationIds
+            else -> {
+                items(displayedLocations, key = { it.locationId }) { location ->
+                    LocationCard(
+                        location = location,
+                        unlockedDestinationIds = unlockedDestinationIds,
+                        isLocked = location.destinations.any { !isUnlocked(it.destinationId) },
+                        userLatitude = availableLocation?.latitude,
+                        userLongitude = availableLocation?.longitude,
+                        onViewDetails = { selectedLocation = location },
+                    )
                 }
-
-                val isCompleted = unlockedCount == location.destinations.size
-
-                LocationCard(
-                    location = location,
-                    unlockedDestinationIds = unlockedDestinationIds,
-
-                    // Next targets are always locked.
-                    // Search results show their actual status.
-                    isLocked = if (searchQuery.isBlank()) {
-                        true
-                    } else {
-                        !isCompleted
-                    },
-
-                    userLatitude = availableLocation?.latitude,
-                    userLongitude = availableLocation?.longitude,
-
-                    onViewDetails = {
-                        selectedLocation = location
-                    }
-                )
+                items(matchingDestinations, key = { "search_destination_${it.destinationId}" }) { destination ->
+                    DestinationCard(
+                        destination = destination,
+                        isLocked = !isUnlocked(destination.destinationId),
+                        isEnrolled = destination.destinationId in enrolledDestinationIds,
+                        onClick = {
+                            focusManager.clearFocus()
+                            visitActions?.onOpenDestination?.invoke(destination, isUnlocked(destination.destinationId))
+                        },
+                    )
+                }
             }
         }
 
-        item {
-            Spacer(modifier = Modifier.height(20.dp))
+        if (!isSearching && !isLoadingUnlocks && availableDiscounts.isNotEmpty()) {
+            item(key = "promotions_heading") {
+                Text("Promotions", style = MaterialTheme.typography.titleLarge)
+            }
+            item(key = "promotions_cards") {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp),
+                ) {
+                    items(availableDiscounts, key = { it.destinationId }) { destination ->
+                        DiscountCard(
+                            destination = destination,
+                            isLocked = true,
+                            isEnrolled = destination.destinationId in enrolledDestinationIds,
+                            onClick = { visitActions?.onOpenDestination?.invoke(destination, isUnlocked(destination.destinationId)) },
+                            modifier = Modifier.width(280.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

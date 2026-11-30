@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.data.model.Destination
 import com.example.travelock.data.model.Post
 import com.example.travelock.data.qr.QrCodeScanner
@@ -27,13 +28,6 @@ import com.example.travelock.ui.components.ExtendedDestinationCard
 import com.example.travelock.ui.share.SharePostController
 import com.example.travelock.ui.share.SharePostPanel
 import kotlinx.coroutines.launch
-
-// These existing paired theme roles retain readable contrast in both themes.
-@Composable
-internal fun visitButtonColors() = ButtonDefaults.buttonColors(
-    containerColor = MaterialTheme.colorScheme.primaryContainer,
-    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-)
 
 @Composable
 fun rememberVisitFlowController(userId: String): VisitFlowController {
@@ -152,23 +146,28 @@ private fun VisitDestinationPanel(state: VisitFlowState, controller: VisitFlowCo
         }
         state.error?.let { VisitErrorNotice(it) }
         if (onShare != null) {
-            Button(onClick = onShare, enabled = !state.busy, colors = visitButtonColors(), modifier = Modifier.fillMaxWidth()) { Text("Share photo") }
+            Button(onClick = onShare, enabled = !state.busy, colors = primaryActionColors(), modifier = Modifier.fillMaxWidth()) { Text("Share photo") }
             TextButton(onClick = controller::close, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         } else {
-            Button(onClick = controller::close, enabled = !state.busy, colors = visitButtonColors(), modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            Button(onClick = controller::close, enabled = !state.busy, colors = primaryActionColors(), modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
     } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(if (enrolled) "Enrolled" else "Plan your visit", style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold)
-            Text("50 m", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+            text = if (enrolled) "Enrolled" else "Plan your visit",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
         if (state.verifying) {
             VerificationSteps(qrDone = visit != null, photoDone = progress.uploadedPhotoPath != null && visit != null)
         } else {
-            Text("Scan the destination QR, then take a fresh photo within 50 metres to unlock it.",
+            Text("Scan the destination QR code, then take a fresh photo to unlock it.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Text(
+            text = "You must be within 50 m of this destination to verify your visit.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         state.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         state.error?.let { VisitErrorNotice(it) }
@@ -178,7 +177,7 @@ private fun VisitDestinationPanel(state: VisitFlowState, controller: VisitFlowCo
         }
         when {
             !state.verifying -> {
-                Button(enabled = !state.busy, colors = visitButtonColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                Button(enabled = !state.busy, colors = primaryActionColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                     scope.launch { if (enrolled) controller.beginVerification(destination) else controller.enrol(destination) }
                 }) { Text(if (enrolled) "Verify visit" else "Enroll") }
             }
@@ -191,7 +190,7 @@ private fun VisitDestinationPanel(state: VisitFlowState, controller: VisitFlowCo
                 VisitLocationAccess(enabled = !state.busy)
                 if (progress.uploadedPhotoPath != null) {
                     Text("Photo saved. Retry using your current location.", style = MaterialTheme.typography.bodyMedium)
-                    Button(enabled = !state.busy, colors = visitButtonColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    Button(enabled = !state.busy, colors = primaryActionColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         onClick = { scope.launch { controller.retry() } }) { Text("Verify and unlock") }
                 } else {
                     Text("Take a fresh photo of the destination. We’ll check your location and save the visit.",
@@ -222,10 +221,16 @@ private fun VisitDestinationPanel(state: VisitFlowState, controller: VisitFlowCo
                 else -> "This removes the destination from Your visits. You can enroll again later. Completed unlocks and achievements stay saved."
             }) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmation = null
-                    scope.launch { if (action == "cancel") controller.cancel() else controller.unenrol() }
-                }) { Text(if (action == "cancel") "Cancel verification" else "Confirm unenroll") }
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    onClick = {
+                        confirmation = null
+                        scope.launch { if (action == "cancel") controller.cancel() else controller.unenrol() }
+                    },
+                ) { Text(if (action == "cancel") "Cancel verification" else "Confirm unenroll") }
             },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text("Keep visit") } },
         )

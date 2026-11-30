@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.R
 import com.example.travelock.data.qr.GoogleQrCodeScanner
 import com.example.travelock.data.qr.QrCodeScanner
@@ -61,7 +62,7 @@ fun VisitQrScanButton(
             }
         },
         modifier = modifier,
-        colors = visitButtonColors(),
+        colors = primaryActionColors(),
         enabled = enabled && !scanning,
     ) {
         Text(stringResource(if (scanning) R.string.visit_qr_scanning else R.string.visit_qr_scan))

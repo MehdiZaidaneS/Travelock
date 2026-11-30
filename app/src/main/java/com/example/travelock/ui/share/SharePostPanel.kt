@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.data.model.Destination
 import com.example.travelock.data.model.Post
 import com.example.travelock.data.model.PostVisibility
@@ -26,7 +27,6 @@ import com.example.travelock.data.repository.PostPhotoRepository
 import com.example.travelock.data.repository.PostRepository
 import com.example.travelock.data.repository.UserUnlockRepository
 import com.example.travelock.data.repository.VisitPhotoRepository
-import com.example.travelock.ui.visit.visitButtonColors
 import com.example.travelock.ui.visit.VisitErrorNotice
 import kotlinx.coroutines.launch
 
@@ -81,7 +81,7 @@ internal fun SharePostPanel(
                     else "Visible to signed-in Travelock users.", style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Button(onClick = { onViewInFeed(posted) }, colors = visitButtonColors(), enabled = !state.busy,
+        Button(onClick = { onViewInFeed(posted) }, colors = primaryActionColors(), enabled = !state.busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("View in feed") }
         TextButton(onClick = onDone, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Done") }
     } else {
@@ -118,12 +118,12 @@ internal fun SharePostPanel(
                 style = MaterialTheme.typography.bodySmall)
             state.error?.let { VisitErrorNotice(it) }
             Button(onClick = { focus.clearFocus(); keyboard?.hide(); scope.launch { controller.post() } }, enabled = !state.busy,
-                colors = visitButtonColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                colors = primaryActionColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(if (state.request == null) "Post" else "Retry post")
             }
         } else if (!state.busy) {
             state.error?.let { VisitErrorNotice(it) }
-            Button(onClick = { scope.launch { controller.prepare() } }, colors = visitButtonColors(),
+            Button(onClick = { scope.launch { controller.prepare() } }, colors = primaryActionColors(),
                 modifier = Modifier.fillMaxWidth()) { Text("Retry loading photo") }
         }
         TextButton(onClick = onBack, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {

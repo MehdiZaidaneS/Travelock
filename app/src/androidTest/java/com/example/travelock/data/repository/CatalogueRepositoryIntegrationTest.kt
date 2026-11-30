@@ -52,9 +52,15 @@ class CatalogueRepositoryIntegrationTest {
         val searchTerm = fixtureLocation.name.take(3).uppercase()
         val searchResults = locationRepository.searchLocations("  $searchTerm  ")
         assertTrue(searchResults.any { it.locationId == fixture.locationId })
-        assertTrue(searchResults.all { it.name.contains(searchTerm, ignoreCase = true) })
+        assertTrue(searchResults.all { location ->
+            location.name.contains(searchTerm, ignoreCase = true) ||
+                location.destinations.any { it.name.contains(searchTerm, ignoreCase = true) }
+        })
+        val destinationSearch = locationRepository.searchLocations("  ${fixture.name.uppercase()}  ")
+        assertTrue(destinationSearch.single { it.locationId == fixture.locationId }.destinations.contains(fixture))
         assertTrue(locationRepository.searchLocations(UUID.randomUUID().toString()).isEmpty())
-        assertEquals(locations.toSet(), locationRepository.searchLocations("   ").toSet())
+        assertEquals(locations.map { it.locationId }.toSet(),
+            locationRepository.searchLocations("   ").map { it.locationId }.toSet())
 
         val repository = DestinationRepository()
         assertEquals(fixture, repository.getDestination(destinationId))
