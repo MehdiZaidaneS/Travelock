@@ -1,6 +1,6 @@
 package com.example.travelock.data.model
 
-enum class DestinationMapStatus { SIGN_IN_REQUIRED, LOCKED, UNLOCKED }
+enum class DestinationMapStatus { SIGN_IN_REQUIRED, LOCKED, ENROLLED, UNLOCKED }
 
 data class DestinationMapItem(
     val destination: Destination,

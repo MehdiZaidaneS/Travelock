@@ -12,6 +12,7 @@
     .pin { padding: 8px; border: 0; background: none; cursor: pointer; }
     .pin svg { display: block; width: 32px; height: 32px; border-radius: 50%; color: white; }
     .locked svg { background: #454950; }
+    .enrolled svg { background: #174a87; }
     .unlocked svg { background: #00695c; }
     .position { width: 13px; height: 13px; border-radius: 50%; border: 2px solid white; background: #1565c0; }
     .maplibregl-ctrl-group button { width: 44px; height: 44px; }
@@ -34,6 +35,13 @@
   let centered = cameraSet ? config.centerRequest : 0;
   const check = '<path d="m10 16 4 4 8-9"/>';
   const lock = '<rect x="10" y="14" width="12" height="9" rx="2"/><path d="M12 14v-2a4 4 0 0 1 8 0v2"/>';
+  const calendarCheck = '<rect x="8" y="9" width="16" height="15" rx="2"/><path d="M12 7v4m8-4v4M8 13h16m-11 5 2 2 4-4"/>';
+  const pinStyles = {
+    locked: {color: 'locked', label: 'locked', icon: lock},
+    enrolled: {color: 'enrolled', label: 'enrolled', icon: calendarCheck},
+    unlocked: {color: 'unlocked', label: 'unlocked', icon: check},
+    sign_in_required: {color: 'locked', label: 'sign in to see status', icon: lock}
+  };
   const routeGeometry = coordinates => ({
     type: 'FeatureCollection',
     features: coordinates.length < 2 ? [] : [{
@@ -49,10 +57,11 @@
       markers = data.markers.map(item => {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'pin ' + (item.unlocked ? 'unlocked' : 'locked');
-        button.setAttribute('aria-label', item.name + (item.unlocked ? ', unlocked' : ', locked'));
+        const style = pinStyles[item.status] ?? pinStyles.locked;
+        button.className = 'pin ' + style.color;
+        button.setAttribute('aria-label', item.name + ', ' + style.label);
         button.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="15"/>' +
-          (item.unlocked ? check : lock) + '</svg>';
+          style.icon + '</svg>';
         button.addEventListener('click', event => {
           event.stopPropagation();
           send('marker', {id: item.id});

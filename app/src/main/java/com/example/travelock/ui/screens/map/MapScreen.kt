@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.Button
@@ -256,6 +257,7 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     MapStatus(DestinationMapStatus.LOCKED)
+                    MapStatus(DestinationMapStatus.ENROLLED)
                     MapStatus(DestinationMapStatus.UNLOCKED)
                 }
                 when {
@@ -1090,20 +1092,22 @@ private fun RouteInfoChip(
 
 @Composable
 private fun MapStatus(status: DestinationMapStatus) {
-    val unlocked = status == DestinationMapStatus.UNLOCKED
+    val colors = MaterialTheme.colorScheme
+    val (icon, label, tint) = when (status) {
+        DestinationMapStatus.UNLOCKED -> Triple(Icons.Default.CheckCircle, "Unlocked", colors.primary)
+        DestinationMapStatus.ENROLLED -> Triple(Icons.Default.EventAvailable, "Enrolled", colors.tertiary)
+        DestinationMapStatus.LOCKED -> Triple(Icons.Default.Lock, "Locked", colors.onSurfaceVariant)
+        DestinationMapStatus.SIGN_IN_REQUIRED -> Triple(Icons.Default.Lock, "Sign in to see status", colors.onSurfaceVariant)
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(
-            if (unlocked) Icons.Default.CheckCircle else Icons.Default.Lock,
+            icon,
             contentDescription = null,
             modifier = Modifier.size(16.dp),
-            tint = if (unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = tint,
         )
         Text(
-            when (status) {
-                DestinationMapStatus.UNLOCKED -> "Unlocked"
-                DestinationMapStatus.LOCKED -> "Locked"
-                DestinationMapStatus.SIGN_IN_REQUIRED -> "Sign in to see status"
-            },
+            label,
             style = MaterialTheme.typography.bodySmall,
         )
     }

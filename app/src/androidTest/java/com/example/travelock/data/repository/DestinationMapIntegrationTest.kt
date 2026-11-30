@@ -26,12 +26,19 @@ class DestinationMapIntegrationTest {
         suspend fun login(prefix: String) = auth.loginWithEmail(argument("${prefix}Email"),argument("${prefix}Password"))
         suspend fun verifyOwn(result: DestinationMapData, userId: String, fixtureId: String) {
             val ownIds = UserUnlockRepository().getMyUnlocks().map { it.destinationId }.toSet()
+            val enrolledIds = UserEnrolmentRepository().getMyEnrolments().map { it.destinationId }.toSet()
             assertEquals(userId,result.userId)
             assertTrue("Use the existing completed-visit fixture.",fixtureId in ownIds)
             assertEquals(DestinationMapStatus.UNLOCKED,
                 result.destinations.single { it.destination.destinationId == fixtureId }.status)
             for (item in result.destinations) {
-                assertEquals(if (item.destination.destinationId in ownIds) DestinationMapStatus.UNLOCKED else DestinationMapStatus.LOCKED,item.status)
+                val destinationId = item.destination.destinationId
+                val expected = when (destinationId) {
+                    in ownIds -> DestinationMapStatus.UNLOCKED
+                    in enrolledIds -> DestinationMapStatus.ENROLLED
+                    else -> DestinationMapStatus.LOCKED
+                }
+                assertEquals(expected, item.status)
             }
         }
         try {

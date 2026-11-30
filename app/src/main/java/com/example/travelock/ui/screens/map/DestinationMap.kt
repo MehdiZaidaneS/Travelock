@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.travelock.data.location.DeviceLocationResult
 import com.example.travelock.data.model.DestinationMapItem
-import com.example.travelock.data.model.DestinationMapStatus
 import com.example.travelock.data.model.RoutePlan
 import com.example.travelock.ui.theme.LocalThemeMode
 import com.example.travelock.ui.theme.ThemeMode
@@ -191,7 +190,7 @@ private fun mapData(
             .put("id", destination.destinationId)
             .put("name", destination.name)
             .put("point", JSONArray(listOf(destination.longitude, destination.latitude)))
-            .put("unlocked", item.status == DestinationMapStatus.UNLOCKED))
+            .put("status", item.status.name.lowercase()))
     }
     val routePoints = JSONArray()
     route?.start?.let { routePoints.put(JSONArray(listOf(it.longitude, it.latitude))) }
