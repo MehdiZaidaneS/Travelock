@@ -41,12 +41,15 @@ import com.example.travelock.ui.components.BottomNavBar
 import com.example.travelock.ui.components.BottomNavTab
 import com.example.travelock.ui.components.TravelockTopAppBar
 import com.example.travelock.ui.screens.feed.FeedScreen
+import com.example.travelock.ui.screens.friends.FriendsScreen
 import com.example.travelock.ui.screens.main.MainScreen
 import com.example.travelock.ui.screens.map.MapScreen
 import com.example.travelock.ui.screens.notifications.NotificationsScreen
 import com.example.travelock.ui.screens.profile.EditProfileScreen
 import com.example.travelock.ui.screens.profile.FriendProfileScreen
 import com.example.travelock.ui.screens.profile.ProfileScreen
+import com.example.travelock.ui.viewmodel.FriendProfileViewModel
+import com.example.travelock.ui.viewmodel.FriendsViewModel
 import com.example.travelock.ui.viewmodel.LocationViewModel
 import com.example.travelock.ui.viewmodel.NotificationViewModel
 import com.example.travelock.ui.viewmodel.ProfileViewModel
@@ -67,7 +70,9 @@ fun TravelockNavGraph(
     locationViewModel: LocationViewModel,
     authViewModel: AuthViewModel = viewModel(),
     profileViewModel: ProfileViewModel = viewModel(),
-    notificationViewModel: NotificationViewModel = viewModel()
+    notificationViewModel: NotificationViewModel = viewModel(),
+    friendsViewModel: FriendsViewModel = viewModel(),
+    friendProfileViewModel: FriendProfileViewModel = viewModel(),
 ) {
     val authState by authViewModel.flow.state.collectAsState()
     val ready = authState.onboarding as? ProfileOnboardingState.Ready
@@ -80,10 +85,15 @@ fun TravelockNavGraph(
 
     var currentMainRoute by remember { mutableStateOf(BottomNavTab.HOME.route) }
     var selectedFriendId by remember { mutableStateOf<String?>(null) }
+    var friendProfileReturnRoute by remember { mutableStateOf(BottomNavTab.HOME.route) }
 
     LaunchedEffect(loggedInUser?.userId, displayUser) {
         profileViewModel.syncWithAuthUser(displayUser)
         notificationViewModel.syncWithAuthUser(loggedInUser?.userId)
+        friendsViewModel.syncWithAuthUser(loggedInUser?.userId)
+        if (loggedInUser == null) {
+            friendProfileViewModel.clear()
+        }
     }
 
     if (authState.page != AuthPage.READY) {
@@ -100,6 +110,8 @@ fun TravelockNavGraph(
     val profileUiState by profileViewModel.uiState.collectAsState()
     val editProfileUiState by profileViewModel.editState.collectAsState()
     val notificationsUiState by notificationViewModel.uiState.collectAsState()
+    val friendsUiState by friendsViewModel.uiState.collectAsState()
+    val friendProfileUiState by friendProfileViewModel.uiState.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -118,13 +130,26 @@ fun TravelockNavGraph(
             notificationViewModel.clearSnackbarMessage()
         }
     }
+    LaunchedEffect(friendsUiState.snackbarMessage) {
+        friendsUiState.snackbarMessage?.let { message ->
+            snackbarHost.showSnackbar(message)
+            friendsViewModel.clearSnackbarMessage()
+        }
+    }
     DisposableEffect(lifecycleOwner, loggedInUser.userId, currentMainRoute) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (currentMainRoute == "notifications") {
-                    notificationViewModel.loadNotifications(forceRefresh = true)
-                } else {
-                    notificationViewModel.refreshUnreadCount()
+                when (currentMainRoute) {
+                    "notifications" -> notificationViewModel.loadNotifications(forceRefresh = true)
+                    "friends" -> {
+                        notificationViewModel.refreshUnreadCount()
+                        friendsViewModel.loadFriends(forceRefresh = true)
+                    }
+                    BottomNavTab.PROFILE.route -> {
+                        notificationViewModel.refreshUnreadCount()
+                        friendsViewModel.refreshIncomingCount()
+                    }
+                    else -> notificationViewModel.refreshUnreadCount()
                 }
             }
         }
@@ -181,7 +206,7 @@ fun TravelockNavGraph(
         MockLocations.allLocations.find { it.locationId == activeLocationId }?.name
     }
     val unreadCount = notificationsUiState.unreadCount
-    val isSubScreen = currentMainRoute in listOf("notifications", "edit_profile", "friend_profile")
+    val isSubScreen = currentMainRoute in listOf("notifications", "edit_profile", "friend_profile", "friends")
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHost) },
@@ -194,6 +219,7 @@ fun TravelockNavGraph(
                     BottomNavTab.PROFILE.route -> "My Profile"
                     "notifications" -> "Notifications"
                     "edit_profile" -> "Edit Profile"
+                    "friends" -> "Friends"
                     "friend_profile" -> "Traveler Profile"
                     else -> "Travelock"
                 },
@@ -206,7 +232,23 @@ fun TravelockNavGraph(
                     notificationViewModel.loadNotifications(forceRefresh = true)
                 },
                 showBackButton = isSubScreen,
-                onBackClick = { currentMainRoute = BottomNavTab.HOME.route }
+                onBackClick = {
+                    when (currentMainRoute) {
+                        "friends" -> {
+                            currentMainRoute = BottomNavTab.PROFILE.route
+                            profileViewModel.loadProfile(forceRefresh = true)
+                            friendsViewModel.refreshIncomingCount()
+                        }
+                        "friend_profile" -> {
+                            currentMainRoute = friendProfileReturnRoute
+                            if (friendProfileReturnRoute == "friends") {
+                                friendsViewModel.loadFriends(forceRefresh = true)
+                            }
+                        }
+                        "edit_profile" -> currentMainRoute = BottomNavTab.PROFILE.route
+                        else -> currentMainRoute = BottomNavTab.HOME.route
+                    }
+                }
             )
         },
         bottomBar = {
@@ -216,6 +258,7 @@ fun TravelockNavGraph(
                     currentMainRoute = tab.route
                     if (tab == BottomNavTab.PROFILE) {
                         profileViewModel.loadProfile(forceRefresh = true)
+                        friendsViewModel.refreshIncomingCount()
                     }
                 }
             )
@@ -245,6 +288,8 @@ fun TravelockNavGraph(
                                     currentMainRoute = BottomNavTab.PROFILE.route
                                 } else {
                                     selectedFriendId = userId
+                                    friendProfileReturnRoute = BottomNavTab.HOME.route
+                                    friendProfileViewModel.loadFriend(userId, forceRefresh = true)
                                     currentMainRoute = "friend_profile"
                                 }
                             }
@@ -267,18 +312,63 @@ fun TravelockNavGraph(
                             profileViewModel.startEditing()
                             currentMainRoute = "edit_profile"
                         },
-                        onFriendClick = { friendId ->
-                            selectedFriendId = friendId
-                            currentMainRoute = "friend_profile"
+                        onOpenFriendsClick = {
+                            currentMainRoute = "friends"
+                            friendsViewModel.loadFriends(forceRefresh = true)
                         },
                         onLogoutClick = {
                             profileViewModel.syncWithAuthUser(null)
                             notificationViewModel.syncWithAuthUser(null)
+                            friendsViewModel.syncWithAuthUser(null)
+                            friendProfileViewModel.clear()
                             authViewModel.flow.logout { googleSignIn.clearCredentialState() }
                         },
-                        onRefresh = { profileViewModel.loadProfile(forceRefresh = true) },
+                        incomingFriendRequestCount = friendsUiState.incomingRequestCount,
+                        onRefresh = {
+                            profileViewModel.loadProfile(forceRefresh = true)
+                            friendsViewModel.refreshIncomingCount()
+                        },
                         onOpenDestination = { destination -> visitActions.onOpenDestination(destination, true) },
                         allowProfileEditing = true
+                    )
+
+                    "friends" -> FriendsScreen(
+                        uiState = friendsUiState,
+                        onRefresh = { friendsViewModel.loadFriends(forceRefresh = true) },
+                        onOpenFriendProfile = { userId ->
+                            selectedFriendId = userId
+                            friendProfileReturnRoute = "friends"
+                            friendProfileViewModel.loadFriend(userId, forceRefresh = true)
+                            currentMainRoute = "friend_profile"
+                        },
+                        onAcceptRequest = { friendshipId ->
+                            friendsViewModel.respondToRequest(
+                                friendshipId = friendshipId,
+                                accept = true,
+                                onCompleted = {
+                                    notificationViewModel.refreshUnreadCount()
+                                    profileViewModel.loadProfile(forceRefresh = true)
+                                },
+                            )
+                        },
+                        onDeclineRequest = { friendshipId ->
+                            friendsViewModel.respondToRequest(
+                                friendshipId = friendshipId,
+                                accept = false,
+                                onCompleted = {
+                                    notificationViewModel.refreshUnreadCount()
+                                },
+                            )
+                        },
+                        onRequestRemoveFriend = friendsViewModel::requestRemoveFriend,
+                        onConfirmRemoveFriend = {
+                            friendsViewModel.confirmRemoveFriend(
+                                onRemoved = {
+                                    profileViewModel.loadProfile(forceRefresh = true)
+                                },
+                            )
+                        },
+                        onDismissRemoveFriend = friendsViewModel::dismissRemoveFriend,
                     )
 
                     "edit_profile" -> EditProfileScreen(
@@ -298,9 +388,16 @@ fun TravelockNavGraph(
                         onCancel = { currentMainRoute = BottomNavTab.PROFILE.route }
                     )
 
-                    "friend_profile" -> FriendProfileScreen(
-                        friendUserId = selectedFriendId ?: MockUsers.amir.userId
-                    )
+                    "friend_profile" -> {
+                        val targetFriendId = selectedFriendId ?: MockUsers.amir.userId
+                        LaunchedEffect(targetFriendId) {
+                            friendProfileViewModel.loadFriend(targetFriendId)
+                        }
+                        FriendProfileScreen(
+                            uiState = friendProfileUiState,
+                            onRefresh = { friendProfileViewModel.loadFriend(targetFriendId, forceRefresh = true) },
+                        )
+                    }
 
                     "notifications" -> NotificationsScreen(
                         uiState = notificationsUiState,
@@ -318,6 +415,8 @@ fun TravelockNavGraph(
                                 notif.type == "friend_request" -> {
                                     notificationViewModel.markAsRead(notif.notificationId)
                                     selectedFriendId = notif.senderId
+                                    friendProfileReturnRoute = BottomNavTab.HOME.route
+                                    friendProfileViewModel.loadFriend(notif.senderId, forceRefresh = true)
                                     currentMainRoute = "friend_profile"
                                 }
                                 else -> {

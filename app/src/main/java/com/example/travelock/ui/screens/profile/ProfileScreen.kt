@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
@@ -26,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,8 +58,9 @@ fun ProfileScreen(
     currentThemeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     onEditProfileClick: () -> Unit,
-    onFriendClick: (String) -> Unit,
+    onOpenFriendsClick: () -> Unit,
     onLogoutClick: () -> Unit,
+    incomingFriendRequestCount: Int = 0,
     onRefresh: () -> Unit = {},
     allowProfileEditing: Boolean = true,
     onOpenDestination: ((Destination) -> Unit)? = null,
@@ -87,6 +90,7 @@ fun ProfileScreen(
                 avatar = { ProfilePhotoAvatar(user = user, size = 56.dp) },
                 joinedText = joinedText,
                 friendCount = uiState.friends.size,
+                onFriendsClick = onOpenFriendsClick,
             ) {
                 Button(
                     onClick = onEditProfileClick,
@@ -248,77 +252,68 @@ fun ProfileScreen(
             }
         }
 
-        // Friends List Section (PBI-28)
+        // Compact Friends Entry Point Card (T-14, T-15)
         item {
-            Text(
-                text = "Friends (${uiState.friends.size})",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        if (uiState.friends.isEmpty() && !uiState.isLoading) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                ) {
-                    Text(
-                        text = "No accepted friends yet. Search for travelers in the Feed tab to connect!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
-            }
-        } else {
-            items(uiState.friends, key = { "friend-${it.friendshipId}" }) { friend ->
-                val friendName = friend.profile?.name?.ifBlank { null } ?: "Travelock Traveler"
-                val friendUsername = friend.profile?.username?.ifBlank { null } ?: "traveler"
-                val friendUser = User(
-                    userId = friend.userId,
-                    username = friendUsername,
-                    name = friendName,
-                    email = "",
-                    profileImage = friend.profile?.profileImage.orEmpty(),
-                    createdAt = Instant.EPOCH,
-                )
-                Card(
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenFriendsClick),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onFriendClick(friend.userId) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ProfilePhotoAvatar(user = friendUser, size = 44.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = friendName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "@$friendUsername",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    Icon(
+                        imageVector = Icons.Default.Group,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "View Profile",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "Friends (${uiState.friends.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = if (incomingFriendRequestCount > 0) {
+                                "Manage friends and pending requests"
+                            } else {
+                                "View friends list and requests"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    if (incomingFriendRequestCount > 0) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(
+                                text = if (incomingFriendRequestCount == 1) {
+                                    "1 request"
+                                } else {
+                                    "$incomingFriendRequestCount requests"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Friends",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
