@@ -22,6 +22,37 @@
 <div id="map" aria-label="Destination map"></div>
 <script>
   const config = /* MAP_CONFIG */;
+  const finlandRings = config.finlandBoundary.geometry.coordinates.map(([outerRing]) => outerRing);
+  // Leave room around the outline when zooming out, even with a wide viewport.
+  const cameraBounds = [[14, 57], [38, 73]];
+  const maskRing = [[-20, 45], [72, 45], [72, 80], [-20, 80], [-20, 45]];
+  const clockwise = ring => {
+    const signedArea = ring.slice(1).reduce((area, [x, y], index) => {
+      const [previousX, previousY] = ring[index];
+      return area + previousX * y - x * previousY;
+    }, 0);
+    return signedArea > 0 ? [...ring].reverse() : ring;
+  };
+  const outsideFinland = {
+    type: 'Feature', properties: {},
+    geometry: {type: 'Polygon', coordinates: [maskRing, ...finlandRings.map(clockwise)]}
+  };
+
+  function isInFinland([longitude, latitude]) {
+    return finlandRings.some(ring => {
+      let inside = false;
+      for (let index = 1; index < ring.length; index++) {
+        const [startX, startY] = ring[index - 1];
+        const [endX, endY] = ring[index];
+        if ((startY > latitude) !== (endY > latitude) &&
+            longitude < startX + (endX - startX) * (latitude - startY) / (endY - startY)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    });
+  }
+
   const send = (path, values = {}) => {
     location.href = '/'+ path + '?' + new URLSearchParams(values);
   };
@@ -51,10 +82,11 @@
 
   function updateMap(data) {
     const nextMarkers = JSON.stringify(data.markers);
+    const visiblePosition = data.position && isInFinland(data.position) ? data.position : null;
     if (nextMarkers !== markerData) {
       markerData = nextMarkers;
       markers.forEach(marker => marker.remove());
-      markers = data.markers.map(item => {
+      markers = data.markers.filter(item => isInFinland(item.point)).map(item => {
         const button = document.createElement('button');
         button.type = 'button';
         const style = pinStyles[item.status] ?? pinStyles.locked;
@@ -69,26 +101,27 @@
         return new maplibregl.Marker({element: button}).setLngLat(item.point).addTo(map);
       });
     }
-    if (data.position) {
+    if (visiblePosition) {
       if (!dot) {
         const element = document.createElement('div');
         element.className = 'position';
         element.setAttribute('aria-label', 'Your location');
-        dot = new maplibregl.Marker({element}).setLngLat(data.position).addTo(map);
-      } else dot.setLngLat(data.position);
+        dot = new maplibregl.Marker({element}).setLngLat(visiblePosition).addTo(map);
+      } else dot.setLngLat(visiblePosition);
     } else if (dot) {
       dot.remove();
       dot = undefined;
     }
     route = data.route;
     map.getSource('travelock-route')?.setData(routeGeometry(route));
-    if (data.position && data.centerRequest > centered) {
-      centered = data.centerRequest;
+    const shouldRecenter = visiblePosition && data.centerRequest > centered;
+    if (data.position) centered = Math.max(centered, data.centerRequest);
+    if (shouldRecenter) {
       cameraSet = true;
-      map.jumpTo({center: data.position, zoom: 15});
-    } else if (!cameraSet && data.markers.length) {
+      map.jumpTo({center: visiblePosition, zoom: 15});
+    } else if (!cameraSet && markers.length) {
       cameraSet = true;
-      const points = data.markers.map(item => item.point);
+      const points = markers.map(marker => marker.getLngLat());
       const bounds = points.reduce((result, point) => result.extend(point), new maplibregl.LngLatBounds());
       map.fitBounds(bounds, {padding: 56, maxZoom: 15, duration: 0});
     }
@@ -97,7 +130,7 @@
   function setMapStyle(style) {
     if (currentStyle === style) return;
     currentStyle = style;
-    map.setStyle(style);
+    map.setStyle(style, {diff: false});
   }
 
   try {
@@ -106,6 +139,9 @@
       style: config.style,
       center: config.camera ? config.camera.slice(0, 2) : [24.9384, 60.1699],
       zoom: config.camera ? config.camera[2] : 12,
+      minZoom: 3.5,
+      maxBounds: cameraBounds,
+      renderWorldCopies: false,
       dragRotate: false,
       pitchWithRotate: false,
       attributionControl: {compact: true}
@@ -120,6 +156,13 @@
         source: 'travelock-route',
         type: 'line',
         paint: {'line-color': '#da8300', 'line-width': 4, 'line-dasharray': [2, 2]}
+      });
+      map.addSource('outside-finland', {type: 'geojson', data: outsideFinland, tolerance: 0});
+      map.addLayer({
+        id: 'outside-finland',
+        source: 'outside-finland',
+        type: 'fill',
+        paint: {'fill-color': currentStyle.endsWith('/dark') ? '#151515' : '#f5f5f5'}
       });
     });
     map.once('load', () => {

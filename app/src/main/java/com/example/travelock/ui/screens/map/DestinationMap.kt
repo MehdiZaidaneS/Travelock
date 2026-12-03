@@ -69,6 +69,9 @@ internal fun DestinationMap(
     val template = remember(context) {
         context.assets.open("destination-map.html").bufferedReader().use { it.readText() }
     }
+    val finlandBoundary = remember(context) {
+        context.assets.open("finland-boundary.geojson").bufferedReader().use { JSONObject(it.readText()) }
+    }
 
     key(attempt) {
         var webView by remember { mutableStateOf<WebView?>(null) }
@@ -143,6 +146,7 @@ internal fun DestinationMap(
                         }
                         val config = JSONObject()
                             .put("style", initialStyle)
+                            .put("finlandBoundary", finlandBoundary)
                             .put("camera", initialCamera?.let { JSONArray(it.toList()) })
                             .put("centerRequest", initialCenterRequest)
                         loadDataWithBaseURL(
