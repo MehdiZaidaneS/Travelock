@@ -275,7 +275,7 @@ internal fun PostPhoto(imageBytes: ByteArray, contentDescription: String) {
         AsyncImage(
             model = imageBytes,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
             onSuccess = { state ->
                 val image = state.result.drawable
                 if (image.intrinsicWidth > 0 && image.intrinsicHeight > 0) {

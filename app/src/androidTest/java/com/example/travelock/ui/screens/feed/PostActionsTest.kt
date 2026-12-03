@@ -226,7 +226,7 @@ class PostActionsTest {
         caption("Updated after refresh").assertExists()
     }
 
-    @Test fun portraitPhotoKeepsTheTopAndBottomVisible() {
+    @Test fun portraitPhotoFillsTheFrame() {
         val bitmap = Bitmap.createBitmap(160, 320, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(160 * 320) { index ->
             when (index / 160) {
@@ -256,8 +256,8 @@ class PostActionsTest {
         }
         photo.assertHeightIsEqualTo(248.dp)
         val image = photo.captureToImage().toPixelMap()
-        assertEquals(Color.Red, image[image.width / 2, 4])
-        assertEquals(Color.Blue, image[image.width / 2, image.height - 5])
+        assertEquals(Color.White, image[4, 4])
+        assertEquals(Color.White, image[image.width - 5, image.height - 5])
         screenshot("portrait-photo-light")
     }
 
