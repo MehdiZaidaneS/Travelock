@@ -1,14 +1,18 @@
 
 package com.example.travelock.ui.screens.main
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -44,9 +48,11 @@ fun MainScreen(
 ) {
     val unlockRevision = visitActions?.revision ?: 0
     var searchQuery by remember { mutableStateOf("") }
+    var showAllLocations by rememberSaveable { mutableStateOf(false) }
     val searchTerm = searchQuery.trim()
-    val isSearching = searchTerm.isNotEmpty()
+    val isSearching = !showAllLocations && searchTerm.isNotEmpty()
     val listState = rememberLazyListState()
+    val allLocationsListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
@@ -155,26 +161,15 @@ fun MainScreen(
         }
     }
 
-    // YOUR NEXT TARGETS
-    // Only show the 3 closest incomplete locations.
-    // Repository already sorts locations by distance.
-    val nextTargets = remember(locations, unlockedDestinationIds) {
-        locations
-            .filter { location ->
-                val unlockedCount = location.destinations.count { destination ->
-                    destination.destinationId in unlockedDestinationIds
-                }
-
-                // Exclude locations where all destinations are unlocked.
-                unlockedCount < location.destinations.size
-            }
-            .take(3)
+    val nearbyLocations = remember(locations, unlockedDestinationIds) {
+        locations.filter { location ->
+            location.destinations.any { it.destinationId !in unlockedDestinationIds }
+        }.take(3)
     }
-
-    val displayedLocations = if (isSearching) {
-        locations.filter { it.name.contains(searchTerm, ignoreCase = true) }
-    } else {
-        nextTargets
+    val displayedLocations = when {
+        showAllLocations -> locations
+        isSearching -> locations.filter { it.name.contains(searchTerm, ignoreCase = true) }
+        else -> nearbyLocations
     }
     val matchingDestinations = if (isSearching) {
         locations.flatMap { it.destinations }.filter { it.name.contains(searchTerm, ignoreCase = true) }
@@ -186,6 +181,10 @@ fun MainScreen(
     // CHECK IF DESTINATION IS UNLOCKED
     fun isUnlocked(destinationId: String): Boolean {
         return destinationId in unlockedDestinationIds
+    }
+
+    BackHandler(enabled = showAllLocations) {
+        if (selectedLocation != null) selectedLocation = null else showAllLocations = false
     }
 
     // EXTENDED LOCATION SCREEN
@@ -217,19 +216,21 @@ fun MainScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        state = listState,
+        state = if (showAllLocations) allLocationsListState else listState,
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "explore_search") {
-            TravelockSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholderText = "Search locations or destinations",
-            )
+        if (!showAllLocations) {
+            item(key = "explore_search") {
+                TravelockSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholderText = "Search locations or destinations",
+                )
+            }
         }
 
-        if (!isSearching) {
+        if (!showAllLocations && !isSearching) {
             yourVisitsSection(
                 selectedTab = selectedVisitTab,
                 onTabSelected = { selectedVisitTab = it },
@@ -250,16 +251,33 @@ fun MainScreen(
         }
 
         item(key = "explore_locations_heading") {
-            Text(
-                text = when {
-                    isSearching && !isLoadingCatalogue && !catalogueFailed ->
-                        "Search results (${displayedLocations.size + matchingDestinations.size})"
-                    isSearching -> "Search results"
-                    availableLocation != null -> "Nearby locations"
-                    else -> "Discover locations"
-                },
-                style = MaterialTheme.typography.titleLarge,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                if (showAllLocations) {
+                    IconButton(onClick = { showAllLocations = false }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Explore")
+                    }
+                }
+                Text(
+                    text = when {
+                        showAllLocations -> "All locations"
+                        isSearching && !isLoadingCatalogue && !catalogueFailed ->
+                            "Search results (${displayedLocations.size + matchingDestinations.size})"
+                        isSearching -> "Search results"
+                        availableLocation != null -> "Nearby locations"
+                        else -> "Discover locations"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!showAllLocations && !isSearching && !catalogueFailed && locations.isNotEmpty()) {
+                    TextButton(onClick = {
+                        focusManager.clearFocus()
+                        showAllLocations = true
+                    }) {
+                        Text("See all locations")
+                    }
+                }
+            }
         }
 
         when {
@@ -274,7 +292,11 @@ fun MainScreen(
             }
             displayedLocations.isEmpty() && matchingDestinations.isEmpty() -> item {
                 Text(
-                    text = if (isSearching) "No locations or destinations found." else "No new locations to explore.",
+                    text = when {
+                        isSearching -> "No locations or destinations found."
+                        showAllLocations -> "No locations to explore."
+                        else -> "No new locations to explore."
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -303,7 +325,7 @@ fun MainScreen(
             }
         }
 
-        if (!isSearching && !isLoadingUnlocks && availableDiscounts.isNotEmpty()) {
+        if (!showAllLocations && !isSearching && !isLoadingUnlocks && availableDiscounts.isNotEmpty()) {
             item(key = "promotions_heading") {
                 Text("Promotions", style = MaterialTheme.typography.titleLarge)
             }
