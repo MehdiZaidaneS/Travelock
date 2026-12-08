@@ -22,24 +22,17 @@
 <div id="map" aria-label="Destination map"></div>
 <script>
   const config = /* MAP_CONFIG */;
-  const finlandRings = config.finlandBoundary.geometry.coordinates.map(([outerRing]) => outerRing);
+  // Land of Finland's neighbours is masked; Finland and all sea stay visible.
+  const neighbourRings = config.finlandBoundary.neighbours.coordinates.map(([outerRing]) => outerRing);
   // Leave room around the outline when zooming out, even with a wide viewport.
   const cameraBounds = [[14, 57], [38, 73]];
-  const maskRing = [[-20, 45], [72, 45], [72, 80], [-20, 80], [-20, 45]];
-  const clockwise = ring => {
-    const signedArea = ring.slice(1).reduce((area, [x, y], index) => {
-      const [previousX, previousY] = ring[index];
-      return area + previousX * y - x * previousY;
-    }, 0);
-    return signedArea > 0 ? [...ring].reverse() : ring;
-  };
   const outsideFinland = {
     type: 'Feature', properties: {},
-    geometry: {type: 'Polygon', coordinates: [maskRing, ...finlandRings.map(clockwise)]}
+    geometry: {type: 'MultiPolygon', coordinates: neighbourRings.map(ring => [ring])}
   };
 
   function isInFinland([longitude, latitude]) {
-    return finlandRings.some(ring => {
+    return !neighbourRings.some(ring => {
       let inside = false;
       for (let index = 1; index < ring.length; index++) {
         const [startX, startY] = ring[index - 1];
