@@ -20,4 +20,3 @@ enum class ThemeMode {
             entries.firstOrNull { it.name == value } ?: SYSTEM
     }
 }
-

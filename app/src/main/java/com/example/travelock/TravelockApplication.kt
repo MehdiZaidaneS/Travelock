@@ -12,4 +12,3 @@ class TravelockApplication : Application() {
         dataStoreManager = DataStoreManager(applicationContext)
     }
 }
-

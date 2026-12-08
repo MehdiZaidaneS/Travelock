@@ -61,8 +61,8 @@ internal fun DestinationMap(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val style = if (dark) "dark" else "liberty"
-    val styleUrl = "https://tiles.openfreemap.org/styles/$style"
+    // val style = if (dark) "dark" else "liberty"
+    val styleUrl = "https://tiles.openfreemap.org/styles/liberty"
     val latestItems by rememberUpdatedState(remember(items) { items.associateBy { it.destination.destinationId } })
     val select by rememberUpdatedState(onSelect)
     val saveCamera by rememberUpdatedState(onCameraChanged)
@@ -109,7 +109,8 @@ internal fun DestinationMap(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                         )
                         setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                        setBackgroundColor(if (dark) Color.DKGRAY else Color.WHITE)
+                       // setBackgroundColor(if (dark) Color.DKGRAY else Color.WHITE)
+                        setBackgroundColor(Color.WHITE)
                         // This view only displays our bundled map page. There is no native JavaScript interface.
                         settings.javaScriptEnabled = true
                         settings.allowFileAccess = false

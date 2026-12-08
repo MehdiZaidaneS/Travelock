@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import com.example.travelock.ui.theme.ThemeMode
 
 /**
- * Reusable Material 3 segmented button bar allowing the user to manually switch
- * between System Default, Light Mode, and Dark Mode.
+    * Reusable Material 3 segmented button bar allowing the user to manually switch
+    * between System Default, Light Mode, and Dark Mode.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

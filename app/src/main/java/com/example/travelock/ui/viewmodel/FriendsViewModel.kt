@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Shared ViewModel for the dedicated Friends view (T-14, T-15) and Profile pending-request badge.
- * Scoped at TravelockNavGraph and reset on sign-out.
+    * Shared ViewModel for the dedicated Friends view (T-14, T-15) and Profile pending-request badge.
+    * Scoped at TravelockNavGraph and reset on sign-out.
  */
 class FriendsViewModel(
     private val repository: FriendsDetailsRepository = FriendsDetailsRepository(),

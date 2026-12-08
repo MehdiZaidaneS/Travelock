@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.travelock.data.model.Location
 
 /**
- * PBI-27: Achievement Badge card visually distinguishing unlocked vs locked location achievements.
+ Achievement Badge card visually distinguishing unlocked vs locked location achievements.
  */
 @Composable
 fun AchievementBadgeCard(
@@ -92,4 +92,3 @@ fun AchievementBadgeCard(
         }
     }
 }
-
