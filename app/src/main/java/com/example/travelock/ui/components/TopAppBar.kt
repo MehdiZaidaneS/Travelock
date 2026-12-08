@@ -134,4 +134,3 @@ internal fun ThemeModeToggle(currentMode: ThemeMode, onModeChange: (ThemeMode) -
         )
     }
 }
-

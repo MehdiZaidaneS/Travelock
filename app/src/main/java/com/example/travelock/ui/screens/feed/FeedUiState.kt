@@ -7,8 +7,8 @@ import com.example.travelock.data.model.PostInteractionSummary
 import com.example.travelock.data.model.ProfileSummary
 
 /**
- * Defines FeedFilter, RelationshipStatus, UserSearchResultItem,
- * FeedCommentItem, FeedPostItem, and FeedUiState for PBI-16, PBI-17, and PBI-19.
+    * Defines FeedFilter, RelationshipStatus, UserSearchResultItem,
+    * FeedCommentItem, FeedPostItem, and FeedUiState
  */
 
 enum class FeedFilter { FRIENDS, PUBLIC }

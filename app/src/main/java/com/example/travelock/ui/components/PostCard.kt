@@ -186,7 +186,11 @@ fun PostCard(
                         Icon(
                             imageVector = if (interaction.isLikedByMe) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Like",
-                            tint = if (interaction.isLikedByMe) Color(0xFFE53935) else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (interaction.isLikedByMe) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -289,7 +293,6 @@ internal fun PostPhoto(imageBytes: ByteArray, contentDescription: String) {
         )
     }
 }
-
 @Composable
 private fun OwnPostMenu(
     onEditCaption: () -> Unit,

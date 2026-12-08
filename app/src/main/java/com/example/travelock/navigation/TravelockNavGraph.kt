@@ -60,8 +60,8 @@ import com.example.travelock.data.model.Post
 import kotlinx.coroutines.launch
 
 /**
- * Root Navigation & Scaffold Shell for Travelock separating the Unauthenticated Flow
- * (Landing, Login, Register) from the Authenticated Flow (Scaffold with TopAppBar + BottomNavBar).
+    * Root Navigation & Scaffold Shell for Travelock separating the Unauthenticated Flow
+    * (Landing, Login, Register) from the Authenticated Flow (Scaffold with TopAppBar + BottomNavBar).
  */
 @Composable
 fun TravelockNavGraph(
@@ -448,4 +448,3 @@ fun TravelockNavGraph(
         }
     }
 }
-

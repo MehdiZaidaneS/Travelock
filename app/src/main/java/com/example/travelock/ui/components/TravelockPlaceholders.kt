@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Offline-first styled gradient & vector illustration header for Helsinki Locations and Destinations,
- * plus colored initials avatars for Users.
+    * Offline-first styled gradient & vector illustration header for Helsinki Locations and Destinations,
+    * plus colored initials avatars for Users.
  */
 @Composable
 fun HelsinkiIllustrationBanner(
@@ -144,4 +144,3 @@ private fun resolveIcon(imageKey: String): ImageVector = when (imageKey) {
     "loc_kluuvi" -> Icons.Default.AccountBalance
     else -> Icons.Default.LocationCity
 }
-

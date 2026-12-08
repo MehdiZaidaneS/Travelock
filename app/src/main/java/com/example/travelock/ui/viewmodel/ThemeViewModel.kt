@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * Manages the application's [ThemeMode] state (System Default, Light, or Dark)
- * and persists manual changes via [DataStoreManager].
+    * Manages the application's [ThemeMode] state (System Default, Light, or Dark)
+    * and persists manual changes via [DataStoreManager].
  */
 class ThemeViewModel(private val dataStoreManager: DataStoreManager) : ViewModel() {
 

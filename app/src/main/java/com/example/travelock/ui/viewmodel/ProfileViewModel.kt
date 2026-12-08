@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Shared ViewModel for ProfileScreen and EditProfileScreen backed by live Supabase repositories.
- * Scoped at TravelockNavGraph so profile edits immediately reflect on ProfileScreen without stale reads.
+    * Shared ViewModel for ProfileScreen and EditProfileScreen backed by live Supabase repositories.
+    * Scoped at TravelockNavGraph so profile edits immediately reflect on ProfileScreen without stale reads.
  */
 class ProfileViewModel(
     private val repository: ProfileDetailsRepository = ProfileDetailsRepository(),

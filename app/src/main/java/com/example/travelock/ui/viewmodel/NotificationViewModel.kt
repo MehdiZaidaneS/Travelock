@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Shared ViewModel for the Notifications inbox and top-bar unread badge (T-12, T-13, T-14).
- * Scoped at TravelockNavGraph so the top-bar badge and inbox remain synchronized.
+    * Shared ViewModel for the Notifications inbox and top-bar unread badge (T-12, T-13, T-14).
+    * Scoped at TravelockNavGraph so the top-bar badge and inbox remain synchronized.
  */
 class NotificationViewModel(
     private val repository: NotificationDetailsRepository = NotificationDetailsRepository(),

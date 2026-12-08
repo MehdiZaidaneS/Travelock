@@ -28,8 +28,8 @@ import com.example.travelock.ui.components.primaryActionColors
 import com.example.travelock.ui.viewmodel.FeedViewModel
 
 /**
- * Wire FeedScreen to FeedViewModel for live Supabase feed loading,
- * filter switching (Friends vs Public), live user search, and social actions.
+    * Wire FeedScreen to FeedViewModel for live Supabase feed loading,
+     * filter switching (Friends vs Public), live user search, and social actions.
  */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)

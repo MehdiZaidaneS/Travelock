@@ -31,13 +31,14 @@ import androidx.compose.ui.unit.dp
 import com.example.travelock.data.model.User
 import com.example.travelock.ui.screens.notifications.NotificationListItem
 
-/**
- * Single Notification Row backed by live Supabase state (T-12, T-13, T-14).
- * - Visually distinguishes unread vs read items.
- * - Shows sender avatar (preset, uploaded photo, or initials fallback), display name,
- *   message/comment preview, and timestamp.
- * - Provides guarded inline Accept / Decline actions for pending friend requests.
- */
+/*
+     * Single Notification Row backed by live Supabase state (T-12, T-13, T-14).
+     *
+     * - Visually distinguishes unread vs read items.
+     * - Shows sender avatar (preset, uploaded photo, or initials fallback), display name,
+     *   message/comment preview, and timestamp.
+     * - Provides guarded inline Accept / Decline actions for pending friend requests.
+*/
 @Composable
 fun NotificationItemCard(
     item: NotificationListItem,

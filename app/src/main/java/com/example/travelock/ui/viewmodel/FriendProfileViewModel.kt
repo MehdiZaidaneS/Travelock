@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Loads real achievements and unlocked destinations for a friend's profile (T-12, T-13).
- * Distinguishes non-friend access denial (42501) from transient network errors.
+     * Loads real achievements and unlocked destinations for a friend's profile (T-12, T-13).
+    * Distinguishes non-friend access denial (42501) from transient network errors.
  */
 class FriendProfileViewModel(
     private val repository: FriendProfileDetailsRepository = FriendProfileDetailsRepository(),

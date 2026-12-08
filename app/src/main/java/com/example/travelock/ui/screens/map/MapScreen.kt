@@ -6,28 +6,40 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import com.example.travelock.data.model.Location
-import com.example.travelock.data.repository.LocationRepository
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -43,17 +55,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.os.ConfigurationCompat
@@ -61,41 +78,31 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import coil.compose.AsyncImage
 import com.example.travelock.data.location.DeviceLocationResult
-import com.example.travelock.ui.viewmodel.LocationViewModel
 import com.example.travelock.data.model.DestinationMapItem
 import com.example.travelock.data.model.DestinationMapStatus
+import com.example.travelock.data.model.Location
 import com.example.travelock.data.model.RoutePoint
 import com.example.travelock.data.repository.DestinationMapRepository
+import com.example.travelock.data.repository.LocationRepository
 import com.example.travelock.data.route.RoutePlanner
 import com.example.travelock.ui.components.NextDestinationCard
+import com.example.travelock.ui.viewmodel.LocationViewModel
 import com.example.travelock.ui.visit.VisitFlowActions
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalConfiguration
-
+import androidx.compose.material.icons.filled.Straighten
 
 @Composable
-fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel: LocationViewModel) {
+fun MapScreen(
+    userId: String,
+    visitActions: VisitFlowActions,
+    locationViewModel: LocationViewModel,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val locationRepository = remember { LocationRepository() }
-
-
 
     var locations by remember(userId) {
         mutableStateOf<List<Location>>(emptyList())
@@ -121,19 +128,26 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
     var camera by rememberSaveable(userId) { mutableStateOf<DoubleArray?>(null) }
     var mapAttempt by remember { mutableIntStateOf(0) }
     var showDestinations by rememberSaveable(userId) { mutableStateOf(false) }
-    var routeIds by rememberSaveable(userId, stateSaver = listSaver<List<String>, String>(
-        save = { it },
-        restore = { it },
-    )) { mutableStateOf(emptyList()) }
+    var routeIds by rememberSaveable(
+        userId,
+        stateSaver = listSaver<List<String>, String>(
+            save = { it },
+            restore = { it },
+        ),
+    ) { mutableStateOf(emptyList()) }
 
     val locationPermissions = arrayOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION,
     )
+
     fun hasLocationPermission() = locationPermissions.any {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+
+    val permission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
         permissionDenied = !hasLocationPermission()
         centerOnFix = !permissionDenied
         locationPermissionRevision++
@@ -206,22 +220,22 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
         val itemsById = mapItems.associateBy {
             it.destination.destinationId
         }
-
         routeIds.mapNotNull { itemsById[it] }
     }
 
-// First destination in the route that hasn't been unlocked.
+    // First destination in the route that hasn't been unlocked.
     val nextDestination = routeStops.firstOrNull {
         it.status != DestinationMapStatus.UNLOCKED
     }
 
-// Check whether every destination in the route is unlocked.
+    // Check whether every destination in the route is unlocked.
     val routeCompleted =
         routeIds.isNotEmpty() &&
                 routeStops.size == routeIds.size &&
                 routeStops.all {
                     it.status == DestinationMapStatus.UNLOCKED
                 }
+
     val route = remember(mapItems, routeIds, fix) {
         val itemsById = mapItems.associateBy { it.destination.destinationId }
         val stops = routeIds.mapNotNull { itemsById[it]?.destination }
@@ -230,12 +244,16 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
             fix?.let { RoutePoint(it.latitude, it.longitude) },
         )
     }
+
     // Keep last-known pins visible during a refresh. Only open details once
     // their personal status has been fetched successfully.
     val canOpenDestination = !loadingDestinations && !destinationError
     val openDestination: (DestinationMapItem) -> Unit = { item ->
         showDestinations = false
-        visitActions.onOpenDestination(item.destination, item.status == DestinationMapStatus.UNLOCKED)
+        visitActions.onOpenDestination(
+            item.destination,
+            item.status == DestinationMapStatus.UNLOCKED,
+        )
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -255,7 +273,9 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
         }
         Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -277,10 +297,12 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
                     ) { Text("Turn on device location") }
                     permissionDenied && location == DeviceLocationResult.PermissionRequired -> TextButton(
                         onClick = {
-                            context.startActivity(Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                "package:${context.packageName}".toUri(),
-                            ))
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    "package:${context.packageName}".toUri(),
+                                )
+                            )
                         },
                     ) { Text("Allow location in settings") }
                     location == DeviceLocationResult.Unavailable -> MapMessage("Location unavailable. Try again.")
@@ -299,7 +321,11 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.MyLocation,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
                         Text("My location", Modifier.padding(start = 6.dp))
                     }
                     Button(
@@ -337,7 +363,6 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
                     routeCompleted -> {
                         // All destinations are unlocked.
                         // Keep the route visible, but hide the next destination card.
-
                     }
 
                     nextDestination == null -> {
@@ -355,8 +380,8 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
                             distanceMeters(
                                 fromLatitude = it.latitude,
                                 fromLongitude = it.longitude,
-                                toLatitude = destination.latitude.toDouble(),
-                                toLongitude = destination.longitude.toDouble()
+                                toLatitude = destination.latitude,
+                                toLongitude = destination.longitude,
                             )
                         } ?: 0.0
 
@@ -368,7 +393,7 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
                             },
                             onClose = {
                                 routeIds = emptyList()
-                            }
+                            },
                         )
                     }
                 }
@@ -381,24 +406,15 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
             locations = locations,
             selectedLocationId = selectedLocationId,
             loading = loadingLocations,
-
             onSelect = { locationId ->
-                // Save selected location
                 selectedLocationId = locationId
-
-                // Close locations sheet
                 showLocations = false
-
-                // Reset previous route selection
                 routeIds = emptyList()
-
-                // Open destinations sheet automatically
                 showDestinations = true
             },
-
             onDismiss = {
                 showLocations = false
-            }
+            },
         )
     }
 
@@ -409,15 +425,12 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
             routeDistance = null,
             destinationError = destinationError,
             canOpenDestination = canOpenDestination,
-
             onRefresh = {
                 refreshDestinations++
             },
-
             onOpen = { item ->
                 openDestination(item)
             },
-
             onToggleStop = { destinationId ->
                 routeIds = if (destinationId in routeIds) {
                     routeIds - destinationId
@@ -425,11 +438,9 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
                     routeIds + destinationId
                 }
             },
-
             onClearRoute = {
                 routeIds = emptyList()
             },
-
             onCreateRoute = {
                 val selectedItems = mapItems.filter {
                     it.destination.destinationId in routeIds
@@ -443,10 +454,9 @@ fun MapScreen(userId: String, visitActions: VisitFlowActions, locationViewModel:
 
                 showDestinations = false
             },
-
             onDismiss = {
                 showDestinations = false
-            }
+            },
         )
     }
 }
@@ -464,12 +474,11 @@ private fun createNearestStopOrder(
     var currentLatitude = startLatitude
     var currentLongitude = startLongitude
 
-    // If the user's location isn't available, start at the first destination.
     if (currentLatitude == null || currentLongitude == null) {
         val first = remaining.removeAt(0)
         orderedIds += first.destination.destinationId
-        currentLatitude = first.destination.latitude.toDouble()
-        currentLongitude = first.destination.longitude.toDouble()
+        currentLatitude = first.destination.latitude
+        currentLongitude = first.destination.longitude
     }
 
     while (remaining.isNotEmpty()) {
@@ -477,16 +486,16 @@ private fun createNearestStopOrder(
             distanceMeters(
                 fromLatitude = currentLatitude!!,
                 fromLongitude = currentLongitude!!,
-                toLatitude = item.destination.latitude.toDouble(),
-                toLongitude = item.destination.longitude.toDouble(),
+                toLatitude = item.destination.latitude,
+                toLongitude = item.destination.longitude,
             )
         } ?: break
 
         remaining.remove(nearest)
         orderedIds += nearest.destination.destinationId
 
-        currentLatitude = nearest.destination.latitude.toDouble()
-        currentLongitude = nearest.destination.longitude.toDouble()
+        currentLatitude = nearest.destination.latitude
+        currentLongitude = nearest.destination.longitude
     }
 
     return orderedIds
@@ -613,10 +622,6 @@ fun MapDestinationsSheet(
         }
     }
 
-    val selectedDestinations = items.filter {
-        it.destination.destinationId in routeIds
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
@@ -627,63 +632,62 @@ fun MapDestinationsSheet(
         },
         shape = RoundedCornerShape(
             topStart = 28.dp,
-            topEnd = 28.dp
-        )
+            topEnd = 28.dp,
+        ),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                bottom = 32.dp
+                bottom = 32.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-
             // HEADER
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             text = "YOUR NEXT ADVENTURE",
                             style = typography.labelSmall,
                             color = colors.primary,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp
+                            letterSpacing = 1.5.sp,
                         )
 
                         Text(
                             text = "Explore Helsinki",
                             style = typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
 
                         Text(
                             text = "${items.size} places waiting to be discovered",
                             style = typography.bodyMedium,
-                            color = colors.onSurfaceVariant
+                            color = colors.onSurfaceVariant,
                         )
                     }
 
                     Surface(
                         shape = CircleShape,
                         color = colors.surfaceVariant,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clickable(onClick = onDismiss)
+                                .clickable(onClick = onDismiss),
                         ) {
                             Text(
                                 text = "✕",
-                                style = typography.titleMedium
+                                style = typography.titleMedium,
                             )
                         }
                     }
@@ -696,26 +700,37 @@ fun MapDestinationsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = colors.primaryContainer
-                    )
+                        containerColor = colors.primaryContainer,
+                    ),
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             ) {
-                                Text(
-                                    text = "🗺️  CREATE TRAVEL PLAN",
-                                    style = typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onPrimaryContainer
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Route,
+                                        contentDescription = null,
+                                        tint = colors.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = "CREATE TRAVEL PLAN",
+                                        style = typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onPrimaryContainer,
+                                    )
+                                }
 
                                 Spacer(Modifier.height(6.dp))
 
@@ -723,26 +738,27 @@ fun MapDestinationsSheet(
                                     text = if (routeIds.isEmpty()) {
                                         "Where to go next?"
                                     } else {
-                                        "Where to go next?"
+                                        "${routeIds.size} stops selected"
                                     },
                                     style = typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.onPrimaryContainer
+                                    color = colors.onPrimaryContainer,
                                 )
                             }
 
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 RouteInfoChip(
-                                    emoji = "📍",
-                                    text = "${routeIds.size} stops"
+                                    //emoji = "📍",
+                                    icon = Icons.Default.Place,
+                                    text = "${routeIds.size} stops",
                                 )
 
                                 if (distanceText != null) {
                                     RouteInfoChip(
-                                        emoji = "📏",
-                                        text = distanceText
+                                        icon = Icons.Default.Straighten,
+                                        text = distanceText,
                                     )
                                 }
                             }
@@ -757,8 +773,8 @@ fun MapDestinationsSheet(
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.primary,
-                                contentColor = colors.onPrimary
-                            )
+                                contentColor = colors.onPrimary,
+                            ),
                         ) {
                             Text(
                                 text = if (routeIds.isEmpty()) {
@@ -766,14 +782,14 @@ fun MapDestinationsSheet(
                                 } else {
                                     "Create my route ->"
                                 },
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
                         }
 
                         if (routeIds.isNotEmpty()) {
                             TextButton(
                                 onClick = onClearRoute,
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
                             ) {
                                 Text("Start a new route")
                             }
@@ -786,37 +802,37 @@ fun MapDestinationsSheet(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             text = "Discover places",
                             style = typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
 
                         Text(
                             text = "Pick your next hidden gem",
                             style = typography.bodyMedium,
-                            color = colors.onSurfaceVariant
+                            color = colors.onSurfaceVariant,
                         )
                     }
 
                     Surface(
                         color = colors.secondaryContainer,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
                             text = "${items.size} places",
                             modifier = Modifier.padding(
                                 horizontal = 12.dp,
-                                vertical = 8.dp
+                                vertical = 8.dp,
                             ),
                             style = typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = colors.onSecondaryContainer
+                            color = colors.onSecondaryContainer,
                         )
                     }
                 }
@@ -828,28 +844,28 @@ fun MapDestinationsSheet(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = colors.errorContainer
+                            containerColor = colors.errorContainer,
                         ),
-                        shape = RoundedCornerShape(20.dp)
+                        shape = RoundedCornerShape(20.dp),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text("😵", style = typography.headlineLarge)
 
                             Text(
                                 text = "We lost our way!",
                                 style = typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
 
                             Text(
                                 text = "Couldn't load the destinations. Let's try again.",
-                                style = typography.bodyMedium
+                                style = typography.bodyMedium,
                             )
 
                             Button(onClick = onRefresh) {
@@ -865,18 +881,18 @@ fun MapDestinationsSheet(
                             .fillMaxWidth()
                             .padding(24.dp),
                         horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
-                            strokeWidth = 3.dp
+                            strokeWidth = 3.dp,
                         )
 
                         Spacer(Modifier.width(12.dp))
 
                         Text(
                             text = "Finding cool places for you...",
-                            style = typography.bodyMedium
+                            style = typography.bodyMedium,
                         )
                     }
                 }
@@ -885,13 +901,10 @@ fun MapDestinationsSheet(
             // DESTINATION CARDS
             items(
                 items = items,
-                key = { it.destination.destinationId }
+                key = { it.destination.destinationId },
             ) { item ->
-
                 val destination = item.destination
-                val isSelected =
-                    destination.destinationId in routeIds
-
+                val isSelected = destination.destinationId in routeIds
                 val isUnlocked = item.status.toString()
                     .contains("unlocked", ignoreCase = true) ||
                         item.status.toString()
@@ -907,47 +920,62 @@ fun MapDestinationsSheet(
                             colors.primaryContainer.copy(alpha = 0.5f)
                         } else {
                             colors.surfaceContainerLow
-                        }
+                        },
                     ),
                     border = if (isSelected) {
                         BorderStroke(
                             width = 1.5.dp,
-                            color = colors.primary.copy(alpha = 0.6f)
+                            color = colors.primary.copy(alpha = 0.6f),
                         )
                     } else {
                         null
-                    }
+                    },
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.Top,
                         ) {
                             Surface(
-                                modifier = Modifier.size(52.dp),
+                                modifier = Modifier.size(56.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                color = colors.secondaryContainer
+                                color = colors.secondaryContainer,
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = if (isUnlocked) "🎉" else "📍",
-                                        style = typography.headlineMedium
+                                if (destination.image.isNotBlank()) {
+                                    AsyncImage(
+                                        model = destination.image,
+                                        contentDescription = destination.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
                                     )
+                                } else {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (isUnlocked) {
+                                                Icons.Default.CheckCircle
+                                            } else {
+                                                Icons.Default.Place
+                                            },
+                                            contentDescription = null,
+                                            tint = colors.onSecondaryContainer,
+                                            modifier = Modifier.size(26.dp),
+                                        )
+                                    }
                                 }
                             }
 
                             Spacer(Modifier.width(12.dp))
 
                             Column(
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             ) {
                                 Text(
                                     text = destination.name,
                                     style = typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
 
                                 Spacer(Modifier.height(4.dp))
@@ -959,44 +987,43 @@ fun MapDestinationsSheet(
                                 Surface(
                                     shape = CircleShape,
                                     color = colors.primary,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(30.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             text = "✓",
                                             color = colors.onPrimary,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
                                         )
                                     }
                                 }
                             }
                         }
 
-                        // Keep your existing destination description.
                         if (destination.description.isNotBlank()) {
                             Text(
                                 text = destination.description,
                                 style = typography.bodyMedium,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
 
                         HorizontalDivider(
-                            color = colors.outlineVariant.copy(alpha = 0.5f)
+                            color = colors.outlineVariant.copy(alpha = 0.5f),
                         )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             OutlinedButton(
                                 onClick = { onOpen(item) },
                                 enabled = canOpenDestination,
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(14.dp),
                             ) {
                                 Text("Learn More")
                             }
@@ -1010,11 +1037,11 @@ fun MapDestinationsSheet(
                                 colors = if (isSelected) {
                                     ButtonDefaults.buttonColors(
                                         containerColor = colors.secondaryContainer,
-                                        contentColor = colors.onSecondaryContainer
+                                        contentColor = colors.onSecondaryContainer,
                                     )
                                 } else {
                                     ButtonDefaults.buttonColors()
-                                }
+                                },
                             ) {
                                 Text(
                                     text = if (isSelected) {
@@ -1022,7 +1049,7 @@ fun MapDestinationsSheet(
                                     } else {
                                         "+ Add to trip"
                                     },
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }
@@ -1038,23 +1065,23 @@ fun MapDestinationsSheet(
                             .fillMaxWidth()
                             .padding(vertical = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
                             text = "🏝️",
-                            style = typography.displayMedium
+                            style = typography.displayMedium,
                         )
 
                         Text(
                             text = "Adventure awaits!",
                             style = typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
 
                         Text(
                             text = "No destinations here yet. Try refreshing the map.",
                             style = typography.bodyMedium,
-                            color = colors.onSurfaceVariant
+                            color = colors.onSurfaceVariant,
                         )
 
                         OutlinedButton(onClick = onRefresh) {
@@ -1069,28 +1096,33 @@ fun MapDestinationsSheet(
 
 @Composable
 private fun RouteInfoChip(
-    emoji: String,
-    text: String
+    icon: ImageVector,
+    text: String,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
     ) {
         Row(
             modifier = Modifier.padding(
                 horizontal = 12.dp,
-                vertical = 8.dp
+                vertical = 8.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(emoji)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
 
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

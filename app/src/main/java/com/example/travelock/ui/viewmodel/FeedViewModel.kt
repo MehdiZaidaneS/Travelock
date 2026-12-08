@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Implement FeedViewModel for live feed loading, public/friends filter toggle,
- * live user search, and optimistic UI actions (likes, comments, and friend requests).
+    * Implement FeedViewModel for live feed loading, public/friends filter toggle,
+    * live user search, and optimistic UI actions (likes, comments, and friend requests).
  */
 class FeedViewModel(
     private val feedDetailsRepo: FeedDetailsRepository = FeedDetailsRepository(),

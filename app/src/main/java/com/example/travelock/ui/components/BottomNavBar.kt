@@ -51,7 +51,7 @@ enum class BottomNavTab(
 }
 
 /**
- * T-01 & PBI-06: Reusable Bottom Navigation Bar for Travelock.
+ * Reusable Bottom Navigation Bar for Travelock.
  * Represents all 4 main application sections with distinct selected vs unselected visual styles.
  */
 @Composable
@@ -87,4 +87,3 @@ fun BottomNavBar(
         }
     }
 }
-
