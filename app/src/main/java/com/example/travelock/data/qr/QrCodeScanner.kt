@@ -1,6 +1,10 @@
 package com.example.travelock.data.qr
 
 import android.content.Context
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -19,6 +23,7 @@ fun interface QrCodeScanner {
 }
 
 class GoogleQrCodeScanner(context: Context) : QrCodeScanner {
+    private val moduleInstall = ModuleInstall.getClient(context)
     private val client = GmsBarcodeScanning.getClient(
         context,
         GmsBarcodeScannerOptions.Builder()
@@ -29,28 +34,61 @@ class GoogleQrCodeScanner(context: Context) : QrCodeScanner {
 
     override suspend fun scan(): QrScanResult = suspendCancellableCoroutine { continuation ->
         if (!continuation.isActive) return@suspendCancellableCoroutine
+        fun finish(result: QrScanResult) {
+            if (continuation.isActive) continuation.resume(result)
+        }
+
         // The external scanner cannot be cancelled through this SDK. Ignore its
         // result if the calling screen was removed or its coroutine was cancelled.
-        try {
-            client.startScan()
-                .addOnSuccessListener { barcode ->
-                    val text = barcode.rawValue
-                    val result = if (barcode.format == Barcode.FORMAT_QR_CODE && !text.isNullOrBlank()) {
+        fun startScan() {
+            try {
+                client.startScan()
+                    .addOnSuccessListener { barcode ->
+                        val text = barcode.rawValue
                         // Keep the exact value for server-side QR validation.
-                        QrScanResult.Code(text)
-                    } else {
-                        QrScanResult.InvalidCode
+                        finish(
+                            if (barcode.format == Barcode.FORMAT_QR_CODE && !text.isNullOrBlank()) {
+                                QrScanResult.Code(text)
+                            } else {
+                                QrScanResult.InvalidCode
+                            },
+                        )
                     }
-                    if (continuation.isActive) continuation.resume(result)
+                    .addOnCanceledListener { finish(QrScanResult.Cancelled) }
+                    .addOnFailureListener { finish(QrScanResult.Unavailable) }
+            } catch (_: Exception) {
+                finish(QrScanResult.Unavailable)
+            }
+        }
+
+        // Builds installed outside the Play Store may not get the scanner module
+        // preloaded, so ask Google Play services for it before the first scan.
+        try {
+            moduleInstall.areModulesAvailable(client)
+                .addOnSuccessListener { availability ->
+                    if (availability.areModulesAvailable()) {
+                        startScan()
+                    } else {
+                        val listener = InstallStatusListener { update ->
+                            when (update.installState) {
+                                InstallState.STATE_COMPLETED -> startScan()
+                                InstallState.STATE_FAILED,
+                                InstallState.STATE_CANCELED -> finish(QrScanResult.Unavailable)
+                                else -> Unit
+                            }
+                        }
+                        moduleInstall.installModules(
+                            ModuleInstallRequest.newBuilder().addApi(client).setListener(listener).build(),
+                        )
+                            .addOnSuccessListener { response ->
+                                if (response.areModulesAlreadyInstalled()) startScan()
+                            }
+                            .addOnFailureListener { finish(QrScanResult.Unavailable) }
+                    }
                 }
-                .addOnCanceledListener {
-                    if (continuation.isActive) continuation.resume(QrScanResult.Cancelled)
-                }
-                .addOnFailureListener {
-                    if (continuation.isActive) continuation.resume(QrScanResult.Unavailable)
-                }
+                .addOnFailureListener { startScan() }
         } catch (_: Exception) {
-            if (continuation.isActive) continuation.resume(QrScanResult.Unavailable)
+            startScan()
         }
     }
 }
