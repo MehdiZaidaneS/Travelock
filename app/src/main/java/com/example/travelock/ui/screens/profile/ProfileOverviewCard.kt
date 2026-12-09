@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ internal fun ProfileOverviewCard(
     avatar: @Composable () -> Unit,
     joinedText: String? = null,
     friendCount: Int? = null,
+    pendingFriendRequestsCount: Int = 0,
     onFriendsClick: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
@@ -67,6 +69,7 @@ internal fun ProfileOverviewCard(
                     ProfileStatColumn(
                         count = it,
                         label = "Friends",
+                        badgeCount = pendingFriendRequestsCount,
                         onClick = onFriendsClick,
                     )
                 }
@@ -80,6 +83,7 @@ internal fun ProfileOverviewCard(
 private fun ProfileStatColumn(
     count: Int,
     label: String,
+    badgeCount: Int = 0,
     onClick: (() -> Unit)? = null,
 ) {
     val modifier = if (onClick != null) {
@@ -94,12 +98,31 @@ private fun ProfileStatColumn(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            count.toString(),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (badgeCount > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = "+$badgeCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
