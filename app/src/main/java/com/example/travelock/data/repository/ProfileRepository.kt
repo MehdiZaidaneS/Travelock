@@ -52,6 +52,19 @@ class ProfileRepository {
         }).decodeList<ProfileSummary>()
     }
 
+    // Returns up to 20 other travelers who are not yet friends or pending requests.
+    suspend fun getSuggestedProfiles(limit: Int = 10): List<ProfileSummary> {
+        require(limit in 1..20) { "Suggested profiles limit must be between 1 and 20." }
+        supabase.auth.awaitInitialization()
+        checkNotNull(supabase.auth.currentUserOrNull()) {
+            "You must sign in before loading suggested profiles."
+        }
+
+        return supabase.postgrest.rpc("get_suggested_profiles", buildJsonObject {
+            put("max_results", limit)
+        }).decodeList<ProfileSummary>()
+    }
+
     // A missing profile returns null. This does not load their posts or history.
     suspend fun getProfileSummary(userId: String): ProfileSummary? {
         require(userId.isNotBlank()) { "User ID cannot be blank." }
