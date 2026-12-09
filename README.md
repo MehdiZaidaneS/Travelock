@@ -33,6 +33,10 @@
 - **Profile & Friend Profiles:** View personal stats, unlocked destinations, earned location badges, edit profile details, and inspect accepted friends' real achievements and unlocked destinations (with strict RLS denial for non-friends).
 - **Theme Support:** Persistent **System Default**, **Light**, and **Dark** theme modes stored locally via Jetpack DataStore.
 
+### App Navigation Overview
+
+![Where everything lives in the app](docs/diagrams/travelock-app-navigation.jpg)
+
 ---
 
 ## Screenshots
