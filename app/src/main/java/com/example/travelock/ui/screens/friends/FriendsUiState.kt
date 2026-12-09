@@ -4,6 +4,7 @@ import com.example.travelock.data.model.FriendListItem
 import com.example.travelock.data.model.Friendship
 import com.example.travelock.data.model.ProfileSummary
 import com.example.travelock.data.model.User
+import com.example.travelock.ui.screens.feed.UserSearchResultItem
 import java.time.Instant
 
 data class FriendRequestItem(
@@ -65,6 +66,11 @@ data class FriendsUiState(
     val friends: List<FriendRowItem> = emptyList(),
     val incomingRequests: List<FriendRequestItem> = emptyList(),
     val outgoingRequests: List<FriendRequestItem> = emptyList(),
+    val suggestedProfiles: List<UserSearchResultItem> = emptyList(),
+    val searchQuery: String = "",
+    val isSearching: Boolean = false,
+    val searchResults: List<UserSearchResultItem> = emptyList(),
+    val searchError: String? = null,
     val incomingRequestCount: Int = 0,
     val inFlightIds: Set<String> = emptySet(),
     val pendingRemoval: FriendRowItem? = null,
@@ -72,5 +78,5 @@ data class FriendsUiState(
     val snackbarMessage: String? = null,
 ) {
     val isAllEmpty: Boolean
-        get() = friends.isEmpty() && incomingRequests.isEmpty() && outgoingRequests.isEmpty()
+        get() = friends.isEmpty() && incomingRequests.isEmpty() && outgoingRequests.isEmpty() && suggestedProfiles.isEmpty()
 }

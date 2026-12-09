@@ -3,10 +3,14 @@ package com.example.travelock.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.travelock.data.repository.FriendsDetailsRepository
+import com.example.travelock.ui.screens.feed.RelationshipStatus
+import com.example.travelock.ui.screens.feed.UserSearchResultItem
 import com.example.travelock.ui.screens.friends.FriendRequestItem
 import com.example.travelock.ui.screens.friends.FriendRowItem
 import com.example.travelock.ui.screens.friends.FriendsUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,8 +18,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
-    * Shared ViewModel for the dedicated Friends view (T-14, T-15) and Profile pending-request badge.
-    * Scoped at TravelockNavGraph and reset on sign-out.
+ * Shared ViewModel for the dedicated Friends view (T-14, T-15), traveler search,
+ * suggested profiles, and Profile pending-request badge.
+ * Scoped at TravelockNavGraph and reset on sign-out.
  */
 class FriendsViewModel(
     private val repository: FriendsDetailsRepository = FriendsDetailsRepository(),
@@ -23,14 +28,17 @@ class FriendsViewModel(
 
     private val _uiState = MutableStateFlow(FriendsUiState())
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
+    private var searchJob: Job? = null
 
     fun syncWithAuthUser(userId: String?) {
         if (userId.isNullOrBlank()) {
+            searchJob?.cancel()
             repository.clearCache()
             _uiState.value = FriendsUiState()
             return
         }
         if (userId != _uiState.value.userId) {
+            searchJob?.cancel()
             repository.clearCache()
             _uiState.value = FriendsUiState(
                 userId = userId,
@@ -99,15 +107,27 @@ class FriendsViewModel(
                             isActionInFlight = req.friendshipId in state.inFlightIds,
                         )
                     }
+                    val suggestions = bundle.suggestedProfiles.map { profile ->
+                        UserSearchResultItem(
+                            profile = profile,
+                            relationshipStatus = RelationshipStatus.NONE,
+                        )
+                    }
                     state.copy(
                         isLoading = false,
                         isRefreshing = false,
                         friends = friendRows,
                         incomingRequests = incomingItems,
                         outgoingRequests = outgoingItems,
+                        suggestedProfiles = suggestions,
                         incomingRequestCount = incomingItems.size,
                         errorMessage = null,
                     )
+                }
+
+                val activeQuery = _uiState.value.searchQuery
+                if (activeQuery.isNotBlank()) {
+                    executeSearch(activeQuery, currentUserId)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -119,6 +139,100 @@ class FriendsViewModel(
                         isRefreshing = false,
                         errorMessage = "Unable to load friends. Check your connection and try again.",
                     )
+                }
+            }
+        }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        val currentUserId = _uiState.value.userId
+        _uiState.update { it.copy(searchQuery = query, searchError = null) }
+        searchJob?.cancel()
+
+        if (query.isBlank() || currentUserId.isBlank()) {
+            _uiState.update { it.copy(isSearching = false, searchResults = emptyList(), searchError = null) }
+            return
+        }
+
+        searchJob = viewModelScope.launch {
+            delay(300)
+            executeSearch(query, currentUserId)
+        }
+    }
+
+    private suspend fun executeSearch(query: String, expectedUserId: String) {
+        _uiState.update { it.copy(isSearching = true, searchError = null) }
+        try {
+            val state = _uiState.value
+            val friendIds = state.friends.map { it.friend.userId }.toSet()
+            val incomingByRequester = state.incomingRequests.associate {
+                it.otherUserId to it.friendship.friendshipId
+            }
+            val outgoingRecipientIds = state.outgoingRequests.map { it.otherUserId }.toSet()
+
+            val results = repository.searchUsersWithStatus(
+                query = query,
+                friendIds = friendIds,
+                incomingByRequester = incomingByRequester,
+                outgoingRecipientIds = outgoingRecipientIds,
+            )
+            if (_uiState.value.userId != expectedUserId || _uiState.value.searchQuery != query) return
+            _uiState.update { it.copy(isSearching = false, searchResults = results, searchError = null) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            if (_uiState.value.userId != expectedUserId) return
+            _uiState.update {
+                it.copy(
+                    isSearching = false,
+                    searchError = "Could not search travelers. Check your connection and try again.",
+                )
+            }
+        }
+    }
+
+    fun sendFriendRequest(targetUserId: String) {
+        val currentUserId = _uiState.value.userId
+        if (currentUserId.isBlank() || targetUserId.isBlank()) return
+        if (targetUserId in _uiState.value.inFlightIds) return
+
+        markInFlight(targetUserId, inFlight = true)
+
+        viewModelScope.launch {
+            try {
+                repository.sendFriendRequest(targetUserId)
+                if (_uiState.value.userId != currentUserId) return@launch
+
+                _uiState.update { state ->
+                    state.copy(
+                        searchResults = state.searchResults.map { item ->
+                            if (item.profile.userId == targetUserId) {
+                                item.copy(relationshipStatus = RelationshipStatus.OUTGOING_PENDING)
+                            } else {
+                                item
+                            }
+                        },
+                        suggestedProfiles = state.suggestedProfiles.map { item ->
+                            if (item.profile.userId == targetUserId) {
+                                item.copy(relationshipStatus = RelationshipStatus.OUTGOING_PENDING)
+                            } else {
+                                item
+                            }
+                        },
+                        snackbarMessage = "Friend request sent",
+                    )
+                }
+                loadFriends(forceRefresh = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (_uiState.value.userId != currentUserId) return@launch
+                _uiState.update {
+                    it.copy(snackbarMessage = "Could not send friend request. Please try again.")
+                }
+            } finally {
+                if (_uiState.value.userId == currentUserId) {
+                    markInFlight(targetUserId, inFlight = false)
                 }
             }
         }
@@ -229,16 +343,16 @@ class FriendsViewModel(
         _uiState.update { it.copy(snackbarMessage = null) }
     }
 
-    private fun markInFlight(friendshipId: String, inFlight: Boolean) {
+    private fun markInFlight(id: String, inFlight: Boolean) {
         _uiState.update { state ->
-            val updated = if (inFlight) state.inFlightIds + friendshipId else state.inFlightIds - friendshipId
+            val updated = if (inFlight) state.inFlightIds + id else state.inFlightIds - id
             state.copy(
                 inFlightIds = updated,
                 friends = state.friends.map { row ->
-                    if (row.friend.friendshipId == friendshipId) row.copy(isActionInFlight = inFlight) else row
+                    if (row.friend.friendshipId == id) row.copy(isActionInFlight = inFlight) else row
                 },
                 incomingRequests = state.incomingRequests.map { req ->
-                    if (req.friendship.friendshipId == friendshipId) req.copy(isActionInFlight = inFlight) else req
+                    if (req.friendship.friendshipId == id) req.copy(isActionInFlight = inFlight) else req
                 },
             )
         }

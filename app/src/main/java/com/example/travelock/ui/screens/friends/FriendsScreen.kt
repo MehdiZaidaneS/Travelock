@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.travelock.ui.components.ProfilePhotoAvatar
+import com.example.travelock.ui.components.TravelerDiscoveryRow
+import com.example.travelock.ui.components.TravelockSearchBar
 import com.example.travelock.ui.components.formatRelativeTimestamp
 import com.example.travelock.ui.components.primaryActionColors
 
@@ -55,6 +57,8 @@ import com.example.travelock.ui.components.primaryActionColors
 fun FriendsScreen(
     uiState: FriendsUiState,
     onRefresh: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onSendFriendRequest: (String) -> Unit,
     onOpenFriendProfile: (String) -> Unit,
     onAcceptRequest: (String) -> Unit,
     onDeclineRequest: (String) -> Unit,
@@ -202,7 +206,99 @@ fun FriendsScreen(
                         }
                     }
 
-                    if (uiState.isAllEmpty) {
+                    item {
+                        TravelockSearchBar(
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            placeholderText = "Search travelers...",
+                        )
+                    }
+
+                    if (uiState.searchQuery.isNotBlank()) {
+                        when {
+                            uiState.isSearching -> {
+                                item {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 16.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "Searching travelers...",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+
+                            !uiState.searchError.isNullOrBlank() -> {
+                                item {
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                                        ),
+                                    ) {
+                                        Text(
+                                            text = uiState.searchError,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.padding(12.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            uiState.searchResults.isEmpty() -> {
+                                item {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                        ),
+                                    ) {
+                                        Text(
+                                            text = "No travelers found for \"${uiState.searchQuery.trim()}\".",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            else -> {
+                                item {
+                                    Text(
+                                        text = "Search results (${uiState.searchResults.size})",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                items(
+                                    items = uiState.searchResults,
+                                    key = { "friends-search-${it.profile.userId}" },
+                                ) { result ->
+                                    val busy = result.profile.userId in uiState.inFlightIds ||
+                                        (result.incomingRequestId != null && result.incomingRequestId in uiState.inFlightIds)
+                                    TravelerDiscoveryRow(
+                                        profile = result.profile,
+                                        relationshipStatus = result.relationshipStatus,
+                                        isActionInFlight = busy,
+                                        onOpenProfile = { onOpenFriendProfile(result.profile.userId) },
+                                        onAddFriend = { onSendFriendRequest(result.profile.userId) },
+                                        onAcceptRequest = {
+                                            result.incomingRequestId?.let(onAcceptRequest)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    } else if (uiState.isAllEmpty) {
                         item {
                             Column(
                                 modifier = Modifier
@@ -310,6 +406,31 @@ fun FriendsScreen(
                                     item = item,
                                     onClick = { onOpenFriendProfile(item.friend.userId) },
                                     onRemoveClick = { onRequestRemoveFriend(item) },
+                                )
+                            }
+                        }
+
+                        // Suggested Travelers Section
+                        if (uiState.suggestedProfiles.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = "Suggested travelers",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                            items(
+                                items = uiState.suggestedProfiles,
+                                key = { "friends-suggested-${it.profile.userId}" },
+                            ) { suggestion ->
+                                TravelerDiscoveryRow(
+                                    profile = suggestion.profile,
+                                    relationshipStatus = suggestion.relationshipStatus,
+                                    isActionInFlight = suggestion.profile.userId in uiState.inFlightIds,
+                                    onOpenProfile = { onOpenFriendProfile(suggestion.profile.userId) },
+                                    onAddFriend = { onSendFriendRequest(suggestion.profile.userId) },
+                                    onAcceptRequest = {},
                                 )
                             }
                         }

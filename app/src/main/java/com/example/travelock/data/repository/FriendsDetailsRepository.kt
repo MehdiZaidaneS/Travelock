@@ -3,6 +3,8 @@ package com.example.travelock.data.repository
 import com.example.travelock.data.model.FriendListItem
 import com.example.travelock.data.model.Friendship
 import com.example.travelock.data.model.ProfileSummary
+import com.example.travelock.ui.screens.feed.RelationshipStatus
+import com.example.travelock.ui.screens.feed.UserSearchResultItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -12,6 +14,7 @@ data class FriendsBundle(
     val incoming: List<Friendship>,
     val outgoing: List<Friendship>,
     val summaries: Map<String, ProfileSummary?>,
+    val suggestedProfiles: List<ProfileSummary>,
 )
 
 /**
@@ -32,10 +35,20 @@ class FriendsDetailsRepository(
         val friendsDeferred = async { friendshipRepository.getMyFriends() }
         val incomingDeferred = async { friendshipRepository.getIncomingFriendRequests() }
         val outgoingDeferred = async { friendshipRepository.getOutgoingFriendRequests() }
+        val suggestedDeferred = async {
+            try {
+                profileRepository.getSuggestedProfiles(limit = 10)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
 
         val friends = friendsDeferred.await()
         val incoming = incomingDeferred.await()
         val outgoing = outgoingDeferred.await()
+        val suggested = suggestedDeferred.await()
 
         val neededUserIds = (incoming.map { it.requesterId } + outgoing.map { it.recipientId })
             .filter { it.isNotBlank() }
@@ -51,11 +64,38 @@ class FriendsDetailsRepository(
             incoming = incoming,
             outgoing = outgoing,
             summaries = summaries,
+            suggestedProfiles = suggested,
         )
+    }
+
+    suspend fun searchUsersWithStatus(
+        query: String,
+        friendIds: Set<String>,
+        incomingByRequester: Map<String, String>,
+        outgoingRecipientIds: Set<String>,
+    ): List<UserSearchResultItem> {
+        val profiles = profileRepository.searchProfiles(query)
+        return profiles.map { profile ->
+            val status = when {
+                profile.userId in friendIds -> RelationshipStatus.FRIENDS
+                profile.userId in outgoingRecipientIds -> RelationshipStatus.OUTGOING_PENDING
+                profile.userId in incomingByRequester -> RelationshipStatus.INCOMING_PENDING
+                else -> RelationshipStatus.NONE
+            }
+            UserSearchResultItem(
+                profile = profile,
+                relationshipStatus = status,
+                incomingRequestId = incomingByRequester[profile.userId],
+            )
+        }
     }
 
     suspend fun getIncomingRequestCount(): Int =
         friendshipRepository.getIncomingFriendRequests().size
+
+    suspend fun sendFriendRequest(targetUserId: String) {
+        friendshipRepository.sendFriendRequest(targetUserId)
+    }
 
     suspend fun acceptFriendRequest(friendshipId: String) {
         friendshipRepository.acceptFriendRequest(friendshipId)

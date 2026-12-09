@@ -335,6 +335,8 @@ fun TravelockNavGraph(
                     "friends" -> FriendsScreen(
                         uiState = friendsUiState,
                         onRefresh = { friendsViewModel.loadFriends(forceRefresh = true) },
+                        onSearchQueryChange = friendsViewModel::onSearchQueryChange,
+                        onSendFriendRequest = friendsViewModel::sendFriendRequest,
                         onOpenFriendProfile = { userId ->
                             selectedFriendId = userId
                             friendProfileReturnRoute = "friends"
