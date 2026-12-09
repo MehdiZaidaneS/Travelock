@@ -115,4 +115,19 @@ class FeedDetailsRepository {
             )
         }
     }
+
+    suspend fun loadSuggestedProfiles(limit: Int = 10): List<UserSearchResultItem> {
+        return try {
+            profileRepository.getSuggestedProfiles(limit).map { profile ->
+                UserSearchResultItem(
+                    profile = profile,
+                    relationshipStatus = RelationshipStatus.NONE,
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 }

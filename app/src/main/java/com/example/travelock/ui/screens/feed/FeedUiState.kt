@@ -57,6 +57,8 @@ data class FeedUiState(
     val searchQuery: String = "",
     val isSearchingUsers: Boolean = false,
     val searchResults: List<UserSearchResultItem> = emptyList(),
+    val suggestedProfiles: List<UserSearchResultItem> = emptyList(),
+    val pendingFriendUserIds: Set<String> = emptySet(),
     val errorMessage: String? = null,
     val postAction: PostActionState? = null,
     val postActionMessage: String? = null,

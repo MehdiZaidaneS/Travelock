@@ -3,6 +3,7 @@ package com.example.travelock.ui.screens.feed
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -22,6 +23,7 @@ import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.travelock.data.model.Post
 import com.example.travelock.ui.components.PostCard
+import com.example.travelock.ui.components.SuggestedTravelerCard
 import com.example.travelock.ui.components.TravelockSearchBar
 import com.example.travelock.ui.components.UserAvatarCircle
 import com.example.travelock.ui.components.primaryActionColors
@@ -101,6 +103,39 @@ fun FeedScreen(
                     onQueryChange = { feedViewModel.onSearchQueryChange(it) },
                     placeholderText = "Search travelers"
                 )
+            }
+
+            // Suggested Travelers Carousel (shown when search query is empty)
+            if (uiState.searchQuery.isBlank() && uiState.suggestedProfiles.isNotEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Suggested travelers",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(
+                                items = uiState.suggestedProfiles,
+                                key = { "feed-suggested-${it.profile.userId}" },
+                            ) { suggestion ->
+                                SuggestedTravelerCard(
+                                    profile = suggestion.profile,
+                                    relationshipStatus = suggestion.relationshipStatus,
+                                    isActionInFlight = suggestion.profile.userId in uiState.pendingFriendUserIds,
+                                    onOpenProfile = { onOpenUserProfile(suggestion.profile.userId) },
+                                    onAddFriend = { feedViewModel.sendFriendRequest(suggestion.profile.userId) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Search Results List

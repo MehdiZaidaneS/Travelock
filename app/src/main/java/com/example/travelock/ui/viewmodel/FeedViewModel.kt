@@ -47,6 +47,7 @@ class FeedViewModel(
 
     init {
         loadFeed()
+        loadSuggestedProfiles()
     }
 
     fun loadFeed() = loadFeed(refreshing = false)
@@ -54,6 +55,20 @@ class FeedViewModel(
     fun refreshFeed() {
         if (feedJob?.isActive == true) return
         loadFeed(refreshing = true)
+        loadSuggestedProfiles()
+    }
+
+    fun loadSuggestedProfiles() {
+        viewModelScope.launch {
+            try {
+                val suggestions = feedDetailsRepo.loadSuggestedProfiles(limit = 10)
+                _uiState.update { it.copy(suggestedProfiles = suggestions) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep existing suggestions on transient failure.
+            }
+        }
     }
 
     private fun loadFeed(refreshing: Boolean) {
@@ -290,16 +305,34 @@ class FeedViewModel(
     }
 
     fun sendFriendRequest(targetUserId: String) {
+        if (targetUserId in _uiState.value.pendingFriendUserIds) return
+        _uiState.update { it.copy(pendingFriendUserIds = it.pendingFriendUserIds + targetUserId) }
         viewModelScope.launch {
             try {
                 friendshipRepo.sendFriendRequest(targetUserId)
-                onSearchQueryChange(_uiState.value.searchQuery)
+                _uiState.update { state ->
+                    state.copy(
+                        suggestedProfiles = state.suggestedProfiles.map { item ->
+                            if (item.profile.userId == targetUserId) {
+                                item.copy(relationshipStatus = com.example.travelock.ui.screens.feed.RelationshipStatus.OUTGOING_PENDING)
+                            } else {
+                                item
+                            }
+                        },
+                        postActionMessage = "Friend request sent.",
+                    )
+                }
+                if (_uiState.value.searchQuery.isNotBlank()) {
+                    onSearchQueryChange(_uiState.value.searchQuery)
+                }
             } catch (_: CancellationException) {
                 // Ignore cancelled request
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(errorMessage = "Could not save this action. Check your connection and try again.")
                 }
+            } finally {
+                _uiState.update { it.copy(pendingFriendUserIds = it.pendingFriendUserIds - targetUserId) }
             }
         }
     }
